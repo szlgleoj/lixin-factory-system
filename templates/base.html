@@ -1,0 +1,129 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}订单管理{% endblock %} - {{C.short}}</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/lixin.ico"></head><body>
+{% if U %}<nav><b>{{C.short}} 订单系统</b>
+<a href="/">首页</a><a href="/orders">全部订单</a>{% if is_admin %}<a href="/orders/new" data-need-edit-pw="1">＋新建订单</a>{% endif %}
+<a href="/customers">客户</a><a href="/products">产品资料</a><a href="/drawings">图纸库</a><a href="/shiplist">发货清单</a>
+{% if is_admin %}<a href="/invoicing">开票</a><a href="/users">用户</a><a href="/audit">操作日志</a><a href="/settings">设置</a>{% endif %}
+<span class="r">
+{% if is_admin and edit_pw_enabled %}
+  {% if edit_unlocked %}
+    <form method="post" action="/edit-pw/lock" class="inline"><input type="hidden" name="next" value="{{request.full_path.rstrip('?')}}"><button class="nav-lock unlocked" title="点击立即重新锁定编辑权限">🔓 编辑已解锁 (锁定)</button></form>
+  {% else %}
+    <a href="/edit-unlock?next={{request.full_path.rstrip('?')|urlencode}}" class="nav-lock locked" data-need-edit-pw="1" title="点击验证编辑密码以解锁编辑/删除权限">🔒 编辑已锁定</a>
+  {% endif %}
+{% endif %}
+<a href="/account/password" title="修改登录密码">{{U.username}}（{{ROLES[U.role]}}）</a><a href="/logout">退出</a></span></nav>{% endif %}
+<main>{% for m in get_flashed_messages() %}<div class="flash">{{m}}</div>{% endfor %}{% block body %}{% endblock %}</main>
+{% if U and is_admin %}
+<div class="modal-backdrop" id="edit-pw-modal" role="dialog" aria-modal="true" aria-labelledby="epm-title">
+  <div class="modal-box">
+    <h3 id="epm-title">🔒 验证管理密码</h3>
+    <p id="epm-desc" style="margin:0 0 10px;color:#475569;font-size:14px">编辑、新建或删除订单与客户资料前，请先输入您的管理密码。</p>
+    {% if edit_pw_is_default %}
+    <div class="modal-hint">提示：若尚未修改密码，初始验证密码为 <b>123456</b>；修改登录密码后将自动同步为您的新密码。</div>
+    {% endif %}
+    <form id="epm-form">
+      <input type="password" id="epm-input" placeholder="请输入编辑验证密码" autocomplete="off" style="width:100%;font-size:16px;padding:9px 10px" required>
+      <div class="modal-err" id="epm-err"></div>
+      <div class="bar" style="margin-bottom:0;justify-content:flex-end">
+        <button type="button" class="btn g" id="epm-cancel">取消</button>
+        <button type="submit" class="btn ok" id="epm-ok">确认验证</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+(function(){
+  var need = {{ 'true' if need_edit_pw_now else 'false' }};
+  var csrf = {{ csrf_token()|tojson }};
+  var modal = document.getElementById('edit-pw-modal');
+  var form = document.getElementById('epm-form');
+  var inp = document.getElementById('epm-input');
+  var errEl = document.getElementById('epm-err');
+  var descEl = document.getElementById('epm-desc');
+  var btnCancel = document.getElementById('epm-cancel');
+  var btnOk = document.getElementById('epm-ok');
+  var pending = null;
+
+  function openModal(label, cb){
+    pending = cb;
+    descEl.textContent = label ? ('正在进行「' + label + '」，请输入编辑验证密码：') : '进行编辑、新建或删除操作前，请先输入编辑验证密码：';
+    errEl.textContent = '';
+    inp.value = '';
+    modal.classList.add('open');
+    setTimeout(function(){ inp.focus(); }, 30);
+  }
+  function closeModal(){
+    modal.classList.remove('open');
+    pending = null;
+  }
+  btnCancel.onclick = closeModal;
+  modal.addEventListener('click', function(e){ if(e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && modal.classList.contains('open')) closeModal(); });
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var pw = inp.value;
+    if(!pw){ errEl.textContent = '请输入编辑密码'; inp.focus(); return; }
+    btnOk.disabled = true;
+    errEl.textContent = '';
+    fetch('/api/edit-pw/verify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+      body: JSON.stringify({password: pw})
+    }).then(function(r){
+      return r.json().then(function(d){ return {status: r.status, data: d}; });
+    }).then(function(res){
+      btnOk.disabled = false;
+      if(res.data && res.data.ok){
+        if(res.data.ttl > 0){ need = false; }
+        var fn = pending;
+        closeModal();
+        if(fn) fn(res.data.once_tok || '');
+      } else {
+        errEl.textContent = (res.data && res.data.msg) ? res.data.msg : '验证失败';
+        inp.select();
+      }
+    }).catch(function(){
+      btnOk.disabled = false;
+      errEl.textContent = '网络请求失败，请重试';
+    });
+  });
+
+  document.addEventListener('click', function(e){
+    var el = e.target.closest('a[data-need-edit-pw], button[data-need-edit-pw]');
+    if(!el) return;
+    if(el.tagName === 'A'){
+      var cf = el.getAttribute('data-confirm');
+      if(cf && !window.confirm(cf)){ e.preventDefault(); return; }
+      if(!need) return;
+      e.preventDefault();
+      var href = el.getAttribute('href');
+      var label = el.getAttribute('data-pw-label') || el.textContent.trim();
+      openModal(label, function(){ window.location.href = href; });
+    }
+  });
+
+  document.addEventListener('submit', function(e){
+    var f = e.target;
+    if(!f || !f.matches || !f.matches('form[data-need-edit-pw]')) return;
+    if(f.dataset.pwBypass === '1'){ f.dataset.pwBypass = ''; return; }
+    var cf = f.getAttribute('data-confirm');
+    if(cf && !window.confirm(cf)){ e.preventDefault(); return; }
+    if(!need) return;
+    e.preventDefault();
+    var label = f.getAttribute('data-pw-label') || '编辑/删除';
+    openModal(label, function(tok){
+      if(tok){
+        var h = f.querySelector('input[name="_edit_pw_tok"]');
+        if(!h){ h = document.createElement('input'); h.type='hidden'; h.name='_edit_pw_tok'; f.appendChild(h); }
+        h.value = tok;
+      }
+      f.dataset.pwBypass = '1';
+      f.submit();
+    });
+  });
+})();
+</script>
+{% endif %}
+</body></html>

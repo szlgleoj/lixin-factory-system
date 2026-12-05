@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>送货单 {{ o.po_no or ('#' ~ o.id) }} · 图纸标题栏</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; color: #1a1a1a;
+  font-family: "Microsoft YaHei", "微软雅黑", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif; }
+.page { width: 210mm; height: 297mm; padding: 7mm; position: relative; overflow: hidden; }
+/* GB-style drawing frame: outer thick, inner thin, mid-side ticks */
+.frame { height: 283mm; border: 0.7mm solid #1a1a1a; position: relative; display: flex; flex-direction: column; }
+.frame:after { content: ""; position: absolute; inset: 2.2mm 2.2mm 2.2mm 2.2mm; border: 0.25mm solid #1a1a1a; pointer-events: none; }
+.tick { position: absolute; background: #1a1a1a; z-index: 3; }
+.tick.t, .tick.b { width: 12mm; height: 0.45mm; left: 50%; margin-left: -6mm; }
+.tick.l, .tick.r { width: 0.45mm; height: 12mm; top: 50%; margin-top: -6mm; }
+.tick.t { top: -1.8mm; } .tick.b { bottom: -1.8mm; }
+.tick.l { left: -1.8mm; } .tick.r { right: -1.8mm; }
+.body { flex: 1; padding: 5mm 5mm 3mm; display: flex; flex-direction: column; min-height: 0; }
+/* top identity strip */
+.top { display: flex; align-items: center; gap: 3.2mm; border-bottom: 0.35mm solid #1B3A4B; padding-bottom: 2.4mm; }
+.mark { width: 12.5mm; height: 12.5mm; flex: 0 0 12.5mm; color: #1B3A4B; }
+.top .id { flex: 1; }
+.top .name { font-size: 13.5pt; font-weight: 700; letter-spacing: 0.8mm; line-height: 1.15; color: #1B3A4B; }
+.top .co { font-size: 8pt; color: #3a4550; letter-spacing: 0.15mm; margin-top: 0.4mm; }
+.top .meta { text-align: right; font-size: 7.5pt; color: #3a4550; line-height: 1.45; }
+.top .meta .po-big { font-size: 16pt; font-weight: 700; color: #1B3A4B; letter-spacing: 0.3mm; line-height: 1.15; margin-bottom: 0.8mm; }
+.top .meta .po-big b { display: inline; font-size: 17pt; color: #111; }
+.title { display: flex; align-items: baseline; justify-content: space-between; margin: 3.5mm 0 2.5mm; }
+.title h1 { margin: 0; font-size: 22pt; font-weight: 700; letter-spacing: 6mm; line-height: 1; }
+.title .en { font-size: 8pt; letter-spacing: 1.4mm; color: #1B3A4B; font-weight: 600; padding-left: 2mm; }
+/* party block */
+.parties { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0; border: 0.25mm solid #1a1a1a; margin-bottom: 3mm; font-size: 9.5pt; }
+.parties .c { padding: 1.6mm 2.4mm; }
+.parties .c + .c { border-left: 0.25mm solid #1a1a1a; }
+.lbl { display: block; font-size: 6.5pt; color: #5c6770; letter-spacing: 0.6mm; margin-bottom: 0.4mm; }
+.parties .val { font-weight: 700; font-size: 11pt; letter-spacing: 0.2mm; }
+.parties .sub { font-size: 8.5pt; color: #333; margin-top: 0.6mm; line-height: 1.4; }
+table.g { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.g th, table.g td { border: 0.22mm solid #1a1a1a; text-align: center; padding: 1.3mm 1.2mm; font-size: 9pt; vertical-align: middle; }
+table.g th { background: #eef1f4; font-weight: 600; font-size: 8pt; letter-spacing: 0.3mm; color: #1B3A4B; }
+table.g td.l { text-align: left; }
+table.g tbody tr { height: 8.8mm; }
+table.g .sum td { background: #f4f6f8; font-weight: 700; height: 9.5mm; }
+.push { margin-top: auto; }
+.notes { margin-top: 2.6mm; font-size: 8pt; color: #333; line-height: 1.45; }
+.notes .k { color: #1B3A4B; font-weight: 700; letter-spacing: 0.4mm; }
+.sig { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 4mm; margin-bottom: 3mm; font-size: 9.5pt; }
+.sig .ln { border-bottom: 0.25mm solid #1a1a1a; height: 8mm; margin-top: 1mm; }
+/* CAD title block */
+.tb { display: grid; grid-template-columns: 16mm 1fr 22mm 38mm 22mm 38mm; border-top: 0.45mm solid #1a1a1a; min-height: 28mm; font-size: 8pt; }
+.tb > div { border-right: 0.22mm solid #1a1a1a; border-bottom: 0.22mm solid #1a1a1a; padding: 1.1mm 2mm; display: flex; flex-direction: column; justify-content: center; }
+.tb > div:nth-child(6n) { border-right: 0; }
+.tb .logo { grid-row: 1 / span 3; align-items: center; background: #1B3A4B; color: #fff; padding: 0; }
+.tb .logo svg { width: 11mm; height: 11mm; display: block; }
+.tb .co { grid-row: 1 / span 2; grid-column: 2; padding: 1.2mm 2.2mm; }
+.tb .co .short { font-size: 12pt; font-weight: 700; letter-spacing: 1.2mm; color: #1B3A4B; line-height: 1.1; }
+.tb .co .cn { font-size: 7.5pt; color: #3a4550; margin-top: 0.5mm; letter-spacing: 0; }
+.tb .co .dn { font-size: 8pt; letter-spacing: 1.2mm; color: #1B3A4B; margin-top: 0.6mm; font-weight: 600; }
+.tb .cell-l { font-size: 7pt; color: #5c6770; letter-spacing: 0.3mm; }
+.tb .cell-v { font-size: 10pt; font-weight: 700; letter-spacing: 0.15mm; }
+.tb .foot { grid-column: 2 / span 5; flex-direction: row; justify-content: space-between; align-items: center; font-size: 7.5pt; color: #3a4550; border-bottom: 0; }
+
+.page{page-break-after:always;break-after:page}
+.page:last-of-type{page-break-after:auto;break-after:auto}
+@media screen{body{background:#c8c8c8}.page{background:#fff;margin:0 auto 8mm;box-shadow:0 0 5mm #0003}}
+
+</style>
+</head>
+<body>
+{% include "_delivery_toolbar.html" %}
+{% for sheet in sheets %}
+{% set rows = sheet.rows %}
+{% set delivery_no = sheet.delivery_no %}
+{% set total = sheet.total %}
+{% set total_cn = sheet.total_cn %}
+{% set total_qty = sheet.total_qty %}
+{% set total_boxes = sheet.total_boxes %}
+{% set blank = sheet.blank %}
+{% set page_i = loop.index %}
+{% set page_n = sheets|length %}
+
+<div class="page">
+  <div class="frame">
+    <i class="tick t"></i><i class="tick b"></i><i class="tick l"></i><i class="tick r"></i>
+    <div class="body">
+      <div class="top">
+        <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M2 2 h16 v26 h26 v16 H2 Z" fill="currentColor"/>
+        </svg>
+        <div class="id">
+          <div class="name">利鑫金属</div>
+          <div class="co">{{ C.name }}</div>
+        </div>
+        <div class="meta">
+          <div class="po-big">采购单号：<b>{{ o.po_no or '—' }}</b></div>
+          第 {{page_i}} 页　共 {{page_n}} 页
+        </div>
+      </div>
+      <div class="title">
+        <h1>送货单</h1>
+        <span class="en">DELIVERY NOTE</span>
+      </div>
+      <div class="parties">
+        <div class="c">
+          <span class="lbl">收货单位</span>
+          <div class="val">{{ (cust.name if cust and cust.name else o.customer) or "—" }}</div>
+        </div>
+        <div class="c">
+          <span class="lbl">送货方</span>
+          <div class="val" style="font-size:10pt">{{ C.name }}</div>
+          <div class="sub">地址：{{ C.addr }}<br>电话：{{ C.phone }}</div>
+        </div>
+      </div>
+      <table class="g">
+        <colgroup>
+          <col style="width:10mm"><col style="width:38mm"><col><col style="width:18mm">
+          <col style="width:13mm"><col style="width:20mm"><col style="width:20mm"><col style="width:20mm">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>序号</th><th>品名标准</th><th>描述 / 规格</th><th>数量(套)</th>
+            <th>箱数</th><th>单价</th><th>小计</th><th>备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td class="l">{{ r.part }}</td>
+            <td class="l">{{ r.desc }}</td>
+            <td>{{ r.qty }}</td>
+            <td>{{ r.boxes }}</td>
+            <td>{{ r.price }}</td>
+            <td>{{ r.amt }}</td>
+            <td>{{ r.remark }}</td>
+          </tr>
+          {% endfor %}
+          {% for _ in range(blank) %}
+          <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          {% endfor %}
+          <tr class="sum">
+            <td colspan="3">合计</td>
+            <td>{{ total_qty }}</td>
+            <td>{{ total_boxes }}</td>
+            <td></td>
+            <td>{{ total if show else '/' }}</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+      {% if show %}
+      <div class="notes" style="margin-top:1.8mm">金额（大写）：<b>{{ total_cn }}</b></div>
+      {% endif %}
+      <div class="push">
+      <div class="notes"><span class="k">备注</span>　{{ note_std }}{% if s.note %}　出货备注：{{ s.note }}{% endif %}</div>
+      <div class="sig">
+        <div>送货人（签字或盖章）<div class="ln"></div></div>
+        <div>收货人（签字或盖章）<div class="ln"></div></div>
+        <div>日期<div class="ln"></div></div>
+      </div>
+      </div>
+    </div>
+    <div class="tb">
+      <div class="logo">
+        <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+          <path d="M4 4 h16 v24 h24 v16 H4 Z"/>
+        </svg>
+      </div>
+      <div class="co">
+        <div class="short">利鑫金属</div>
+        <div class="cn">{{ C.name }}</div>
+        <div class="dn">送货单　DELIVERY NOTE</div>
+      </div>
+      <div class="cell-l">采购单号</div>
+      <div class="cell-v">{{ o.po_no or '—' }}</div>
+      <div class="cell-l">日　期</div>
+      <div class="cell-v">{{ s.ship_date | cn_date }}</div>
+      <div class="cell-l">页　码</div>
+      <div class="cell-v">第 {{page_i}} / {{page_n}} 页</div>
+      <div class="cell-l">电　话</div>
+      <div class="cell-v" style="font-size:9pt">{{ C.phone }}</div>
+      <div class="foot">
+        <span>地址：{{ C.addr }}</span>
+        <span>一式三联：白联存根　红联客户　黄联财务</span>
+        <span>比例 —　第 {{page_i}} 页　共 {{page_n}} 页</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+</body>
+</html>

@@ -1,0 +1,85 @@
+{% extends "base.html" %}{% block title %}订单列表{% endblock %}{% block body %}
+<div class="bar"><h1 style="margin:0">订单列表</h1>
+  {% if is_admin %}<a class="btn" href="/orders/new" data-need-edit-pw="1" data-pw-label="新建订单">＋ 新建订单</a>{% endif %}
+  <a class="btn g" href="/shiplist">查看发货清单</a>
+  <a class="btn g" href="/orders/export.xlsx?{{qs}}">导出 Excel（订单+明细）</a>
+</div>
+
+<div class="tabs">
+  <a class="tab {{'active' if not f.status and not f.overdue and not f.due7}}" href="/orders">全部 ({{tab_counts.all if tab_counts is defined else summary.count}})</a>
+  {% for s in STATUSES %}
+  <a class="tab {{'active' if f.status==s}}" href="/orders?status={{s}}">{{s}} ({{tab_counts[s] if tab_counts is defined else 0}})</a>
+  {% endfor %}
+  <a class="tab {{'active' if f.overdue}}" href="/orders?overdue=1" style="{{'background:#d92d20;color:#fff' if f.overdue}}">⚠ 逾期未交 ({{tab_counts.overdue if tab_counts is defined else 0}})</a>
+  <a class="tab {{'active' if f.due7 and not f.overdue}}" href="/orders?due7=1">7天内到期 ({{tab_counts.due7 if tab_counts is defined else 0}})</a>
+</div>
+
+<form class="card bar" method="get" style="margin-bottom:12px">
+  <input type="text" name="q" value="{{f.q}}" placeholder="采购单号 / 零件号 / 描述 / 客户" style="min-width:200px">
+  <select name="customer_id"><option value="">全部客户</option>{% for c in customers %}<option value="{{c.id}}" {{'selected' if f.customer_id==c.id}}>{{c.name}}</option>{% endfor %}</select>
+  <select name="status"><option value="">全部状态</option>{% for s in STATUSES %}<option {{'selected' if s==f.status}}>{{s}}</option>{% endfor %}</select>
+  <label>采购日期 <input type="date" name="from" value="{{f.d1}}"></label><label>至 <input type="date" name="to" value="{{f.d2}}"></label>
+  <label><input type="checkbox" name="overdue" value="1" {{'checked' if f.overdue}}> 只看逾期</label>
+  <label><input type="checkbox" name="due7" value="1" {{'checked' if f.due7}}> 7 天内到期</label>
+  <select name="sort"><option value="due" {{'selected' if f.sort=='due'}}>按交期（最早在前）</option><option value="due_desc" {{'selected' if f.sort=='due_desc'}}>按交期（最晚在前）</option><option value="new" {{'selected' if f.sort=='new'}}>最新录入在前</option></select>
+  <button class="btn">筛选</button><a class="btn g" href="/orders">清除</a>
+</form>
+
+<div class="summary-bar">
+  <span>共 <b>{{summary.count}}</b> 张订单</span>
+  <span>订购总数：<b>{{summary.ordered|n}}</b></span>
+  <span>已出货：<b>{{summary.shipped|n}}</b></span>
+  <span>未交剩余：<b>{{summary.remain|n}}</b></span>
+  {% if can_prices %}<span>合计金额：<b>{{summary.total|n(2)}}</b></span>{% endif %}
+</div>
+
+<p class="legend"><span class="due overdue">逾期</span> <span class="due soon">7 天内到期</span> 下拉可直接切换订单状态，点击流程按钮可一键推进生产与出货；送货单与麦头在下单时已自动生成，随时可点打印。</p>
+<div class="card"><table class="t"><tr><th>采购单号</th><th>客户</th><th>采购日期</th><th>明细（零件号 · 交期 · 订购/已出/<b>剩余</b> · 生产）</th>{% if can_prices %}<th>总价</th>{% endif %}<th>流程状态与下一步</th><th>单据</th><th>操作</th></tr>
+{% for r in rows %}{% set o=r.o %}{% set fl=r.flow %}<tr class="{{'row-overdue' if r.overdue}}">
+  <td><a href="/orders/{{o.id}}"><b>{{o.po_no or '(无单号)'}}</b></a>{% if o.note %}<br><small style="color:#666">{{o.note[:20]}}</small>{% endif %}</td>
+  <td>{% if o.customer_id %}<a href="/customers/{{o.customer_id}}">{{o.customer}}</a>{% else %}{{o.customer}}{% endif %}</td>
+  <td style="white-space:nowrap">{{o.po_date or '—'}}</td>
+  <td><table class="sub">{% for x in r.lines %}{% set i=x.i %}<tr>
+    <td class="pn">{{i.part_no}}</td>
+    <td><span class="due {{x.due}}">{{i.delivery_date or '—'}}{% if x.due_label %}<span class="due-badge">·{{x.due_label}}</span>{% endif %}</span></td>
+    <td>{{i.qty|n}}/{{x.shipped|n}}/<b>{{x.remain|n}}</b> {{i.unit}}</td>
+    <td><span class="ls {{i.line_status}}">{{i.line_status}}</span></td>
+  </tr>{% endfor %}</table></td>
+  {% if can_prices %}<td>{{o.total|n(2)}}</td>{% endif %}
+  <td style="min-width:150px">
+    <form method="post" action="/orders/{{o.id}}/status" class="inline">
+      <input type="hidden" name="next" value="/orders{% if qs %}?{{qs}}{% endif %}">
+      <select name="status" onchange="this.form.submit()" class="tag {{o.status}}" style="border:1px solid #cbd5e1;cursor:pointer">
+        {% for s in STATUSES %}<option value="{{s}}" {{'selected' if s==o.status}}>{{s}}</option>{% endfor %}
+      </select>
+    </form>
+    {% if fl.action in ('start_prod','finish_prod','quick_ship') %}
+    <div style="margin-top:4px">
+      <form method="post" action="/orders/{{o.id}}/advance" class="inline">
+        <input type="hidden" name="action" value="{{fl.action}}">
+        <input type="hidden" name="next" value="/orders{% if qs %}?{{qs}}{% endif %}">
+        <button class="btn s ok" style="font-size:12px;padding:3px 7px">{{fl.btn}}</button>
+      </form>
+    </div>
+    {% elif fl.action == 'invoicing' and is_admin %}
+    <div style="margin-top:4px"><a class="btn s" href="/invoicing" style="font-size:12px;padding:3px 7px">去开票</a></div>
+    {% endif %}
+    {% if fl.miss_dw %}<div style="margin-top:3px"><a href="/drawings" style="font-size:12px;color:#c0392b">⚠ 缺图纸</a></div>{% endif %}
+  </td>
+  <td style="white-space:nowrap">
+    <a class="btn s g" target="_blank" href="/orders/{{o.id}}/delivery">送货单</a>
+    <a class="btn s g" target="_blank" href="/orders/{{o.id}}/maitou">麦头</a>
+  </td>
+  <td style="white-space:nowrap">
+    <a class="btn s g" href="/orders/{{o.id}}">查看</a>
+    {% if is_admin %}
+    <a class="btn s" href="/orders/{{o.id}}/edit" data-need-edit-pw="1" data-pw-label="编辑订单 {{o.po_no or o.id}}">编辑</a>
+    <form method="post" action="/orders/{{o.id}}/delete" class="inline" data-need-edit-pw="1" data-pw-label="删除订单 {{o.po_no or o.id}}" data-confirm="确定删除订单「{{o.po_no or '(无单号)'}}」及其全部出货记录和照片？此操作不可恢复。">
+      <input type="hidden" name="confirm" value="{{o.po_no or '删除'}}">
+      <input type="hidden" name="next" value="/orders{% if qs %}?{{qs}}{% endif %}">
+      <button class="btn s red">删除</button>
+    </form>
+    {% endif %}
+  </td>
+</tr>
+{% else %}<tr><td colspan="9">没有符合条件的订单</td></tr>{% endfor %}</table></div>{% endblock %}

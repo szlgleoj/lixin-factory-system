@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}{{'编辑用户' if u.id else '新增用户'}}{% endblock %}{% block body %}
+<h1>{{'编辑用户 ' ~ u.username if u.id else '新增用户'}}</h1>
+<form method="post" class="card" style="max-width:520px">
+<p><label>用户名<br><input type="text" name="username" value="{{u.username or ''}}" required style="width:100%"></label></p>
+<p><label>角色<br><select name="role">{% for k,v in roles.items() %}<option value="{{k}}" {{'selected' if (u.role or 'staff')==k}}>{{v}}</option>{% endfor %}</select></label></p>
+<p><label><input type="checkbox" name="can_see_prices" value="1" {{'checked' if u.can_see_prices}}> 员工可以看到价格（管理员总是可以）</label></p>
+<p><label>状态 <select name="active"><option value="1" {{'selected' if u.active is not defined or u.active}}>启用</option><option value="0" {{'selected' if u.active is defined and not u.active}}>停用</option></select></label></p>
+<p><label>{{'新密码（留空则不修改）' if u.id else '初始密码（至少 6 位）'}}<br><input type="password" name="password" autocomplete="new-password" style="width:100%" {{'required' if not u.id}}></label></p>
+<p><label>再输一次<br><input type="password" name="password2" autocomplete="new-password" style="width:100%"></label></p>
+<p><small>管理员设置或重置密码后，该用户下次登录必须自己改密码。</small></p>
+<button class="btn ok">保存</button> <a class="btn g" href="/users">返回</a></form>{% endblock %}

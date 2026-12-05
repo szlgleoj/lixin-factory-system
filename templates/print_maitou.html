@@ -1,0 +1,253 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>麦头设置 · {{o.po_no or ('#' ~ o.id)}}</title><style>
+@page{size:210mm 297mm;margin:0}html,body{margin:0;padding:0}
+.pg{position:relative;width:210mm;height:297mm;page-break-after:always;break-after:page;overflow:hidden}.pg:last-child{page-break-after:auto;break-after:auto}
+svg{display:block;width:210mm;height:297mm}text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#000}
+.np{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.08);font:13px/1.4 "Microsoft YaHei",sans-serif;color:#1e293b}
+.np-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;margin-bottom:8px}
+.np-list{display:flex;flex-direction:column;gap:6px}
+.np-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px}
+.np-row input[type=number]{width:64px;padding:4px 6px;border:1px solid #94a3b8;border-radius:4px;font:inherit;font-weight:700;text-align:center}
+.np-row input[type=text]{width:170px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:4px;font:inherit}
+.np button{border:1px solid #1f3a5f;background:#1f3a5f;color:#fff;border-radius:5px;padding:5px 12px;cursor:pointer;font:inherit}
+.np button.sec{background:#fff;color:#1f3a5f;border-color:#cbd5e1}
+.qty-ov{position:absolute;display:flex;align-items:center;justify-content:center;gap:1mm;background:rgba(255,255,255,.94);z-index:5}
+.qty-ov input{width:100%;height:100%;border:1px dashed #3b82f6;border-radius:2px;background:#f0f9ff;text-align:center;font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:4.6mm;color:#0f172a;padding:0 1mm;outline:none}
+.qty-ov input:focus{border-style:solid;background:#fff;box-shadow:0 0 0 2px rgba(59,130,246,.22)}
+.qty-ov .unit-hint{font-size:3.2mm;color:#64748b;flex:0 0 auto;pointer-events:none}
+@media print{.np,.qty-ov{display:none!important}body{background:#fff;padding:0}.pg{margin:0;box-shadow:none;height:296.8mm}}
+@media screen{body{background:#e2e8f0;padding:10px 12px 24px}.np{max-width:210mm;margin:0 auto 12px}.pg{background:#fff;margin:0 auto 8mm;box-shadow:0 2px 10px rgba(0,0,0,.18)}}
+</style></head><body>
+<div class="np">
+  <div class="np-head">
+    <div>
+      <b>麦头排版设置</b>
+      <span style="color:#475569;margin-left:8px">共 <b id="total-lbl-count">{{ total_labels or 0 }}</b> 张麦头 · <b id="total-pg-count">{{ pages|length }}</b> 页 A4（每页 8 格 1:1 DXF 模板 80×60mm）</span>
+    </div>
+    <button type="button" onclick="print()">🖨 打印 / 存PDF (A4, 100%)</button>
+  </div>
+  {% if all_opts %}
+  <form id="mt-form" method="get" style="margin:0">
+    <div class="np-list">
+      {% for opt in all_opts %}
+      <div class="np-row" data-opt="{{opt.id}}" data-target="{{opt.qty|n}}" data-date="{{opt.date}}" data-po="{{opt.po}}" data-part="{{opt.part_no}}">
+        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;min-width:160px">
+          <input type="checkbox" class="opt-chk" name="{{select_param or 'item'}}" value="{{opt.id}}" {{'checked' if opt.id in sel_ids}}>
+          <b>{{opt.part_no}}</b>
+        </label>
+        <span style="color:#64748b">实数 <b>{{opt.qty|n}}</b></span>
+        <span><b>要打几箱：</b></span>
+        <input type="number" min="1" max="200" step="1" name="boxes_{{opt.id}}" value="{{opt.boxes or 1}}" class="boxes-in" data-opt="{{opt.id}}" title="输入分箱数量，例如分3箱就填3">
+        <span>箱</span>
+        <span style="color:#64748b">每箱明细：</span>
+        <input type="text" name="split_{{opt.id}}" value="{{opt.split or ''}}" placeholder="如 34+33+33" class="split-in" data-opt="{{opt.id}}">
+        <small class="split-info" style="color:#475569"></small>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <small style="color:#64748b">提示：修改「要打几箱」立即生成对应张数（超过 8 张自动准备第 2 张 A4）；点击下方每张麦头的蓝色数量框可直接修改该箱件数。</small>
+      <button type="submit" class="sec">生成 / 重置排版</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+
+<div id="pages-wrap">
+{% for labels in pages %}{% set pg_idx = loop.index0 %}<div class="pg" data-pg="{{pg_idx}}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="210mm" height="297mm">
+{% for L in labels %}{% set slot_idx = loop.index0 %}{% set col=slot_idx%2 %}{% set row=slot_idx//2 %}{% set x=M.x0+col*M.pitch_x %}{% set y=M.y0+row*M.pitch_y %}
+<g stroke="#000" stroke-width="0.25" fill="none">
+<rect x="{{x}}" y="{{y}}" width="{{M.w}}" height="{{M.h}}"/>
+{% for k in range(1,5) %}<line x1="{{x}}" x2="{{x+M.w}}" y1="{{y+M.hdr+(k-1)*M.row}}" y2="{{y+M.hdr+(k-1)*M.row}}"/>{% endfor %}
+<line x1="{{x+M.col}}" x2="{{x+M.col}}" y1="{{y+M.hdr}}" y2="{{y+M.h}}"/></g>
+<text x="{{x+17.76}}" y="{{y+10.83}}" font-size="8">利鑫金属</text>
+<text x="{{x+3.9}}" y="{{y+23.03}}" font-size="5.32">日期</text>
+<text x="{{x+0.98}}" y="{{y+34.11}}" font-size="5">采购号</text>
+<text x="{{x+4.02}}" y="{{y+45.19}}" font-size="5.32">品名</text>
+<text x="{{x+4.02}}" y="{{y+56.41}}" font-size="5.32">数量</text>
+{% set cx=x+M.col+(M.w-M.col)/2 %}{% set maxw=M.w-M.col-2 %}
+{% for t,by,sz,is_qty in [(L.date,23.27,5.32,false),(L.po,34.26,5,false),(L.part,45.19,5,false),(L.qty,56.57,5,true)] %}
+<text {% if is_qty %}id="svgqty-{{pg_idx}}-{{slot_idx}}"{% endif %} x="{{cx}}" y="{{y+by}}" font-size="{{sz}}" text-anchor="middle" {% if tw(t,sz)>maxw %}textLength="{{maxw}}" lengthAdjust="spacingAndGlyphs"{% endif %}>{{t}}</text>{% endfor %}
+{% endfor %}</svg>
+{% for L in labels %}{% if L.opt_id is not none %}{% set col=loop.index0%2 %}{% set row=loop.index0//2 %}{% set x=M.x0+col*M.pitch_x %}{% set y=M.y0+row*M.pitch_y %}
+<div class="qty-ov" style="left:{{'%.2f' % (x+M.col+0.8)}}mm;top:{{'%.2f' % (y+M.hdr+3*M.row+0.7)}}mm;width:{{'%.2f' % (M.w-M.col-1.6)}}mm;height:{{'%.2f' % (M.row-1.4)}}mm">
+  <input type="text" class="box-qty-in" data-pg="{{pg_idx}}" data-slot="{{loop.index0}}" data-opt="{{L.opt_id}}" data-bidx="{{L.box_idx}}" value="{{L.qty_num}}" title="直接修改这一箱的数量（打印时自动加上 pcs，留空则空白手写）">
+  <span class="unit-hint">pcs</span>
+</div>{% endif %}{% endfor %}
+</div>{% endfor %}
+</div>
+
+<script>
+(function(){
+  var M = {{ M | tojson }};
+  var maxw = M.w - M.col - 2;
+  function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function tw(t, sz){
+    t = String(t||''); var w = 0;
+    for(var i=0;i<t.length;i++) w += sz * (t.charCodeAt(i) > 255 ? 1.0 : 0.58);
+    return w;
+  }
+  function fmtN(n){
+    if(isNaN(n)) return '';
+    return Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : String(Math.round(n*100)/100);
+  }
+  function parseParts(raw){
+    return String(raw||'').split(/[,，+\s/]+/).map(function(x){ return x.trim(); }).filter(function(x){ return x !== ''; });
+  }
+  function evenSplit(total, n){
+    n = Math.max(1, Math.min(parseInt(n,10)||1, 200));
+    if(n === 1) return [fmtN(total)];
+    if(Math.abs(total - Math.round(total)) < 1e-6){
+      var t = Math.round(total), base = Math.floor(t / n), rem = t % n, out = [];
+      for(var k=0;k<n;k++) out.push(String(base + (k < rem ? 1 : 0)));
+      return out;
+    }
+    var each = Math.round((total / n)*100)/100, out = [], s = 0;
+    for(var k=0;k<n-1;k++){ out.push(fmtN(each)); s += each; }
+    out.push(fmtN(Math.max(0, total - s)));
+    return out;
+  }
+  function updateRowHint(row){
+    var info = row.querySelector('.split-info');
+    if(!info) return;
+    var tgt = parseFloat(row.getAttribute('data-target') || '0');
+    var spIn = row.querySelector('.split-in');
+    var chk = row.querySelector('.opt-chk');
+    if(!chk || !chk.checked){ info.textContent = '未勾选'; info.style.color = '#94a3b8'; return; }
+    var parts = parseParts(spIn.value);
+    var sum = parts.reduce(function(a,x){ var v=parseFloat(x); return a + (isNaN(v)?0:v); }, 0);
+    sum = Math.round(sum*1000)/1000;
+    var ok = Math.abs(sum - tgt) < 0.01;
+    info.textContent = parts.length + ' 张，已配 ' + sum + ' / 实数 ' + tgt + (ok ? ' ✓' : '');
+    info.style.color = ok ? '#15803d' : '#b45309';
+  }
+  function qtyDisplayText(val){
+    var s = String(val||'').trim();
+    if(!s) return '';
+    return /[a-zA-Z\u4e00-\u9fff]$/.test(s) ? s : (s + 'pcs');
+  }
+  function syncUrl(){
+    var f = document.getElementById('mt-form');
+    if(!f || !window.history || !window.history.replaceState) return;
+    var qs = new URLSearchParams(new FormData(f)).toString();
+    window.history.replaceState(null, '', '?' + qs);
+  }
+  function renderSvgPage(labels, pgIdx){
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="210mm" height="297mm">';
+    var ovs = '';
+    for(var i=0;i<labels.length;i++){
+      var L = labels[i], col = i % 2, row = Math.floor(i / 2);
+      var x = M.x0 + col * M.pitch_x, y = M.y0 + row * M.pitch_y;
+      svg += '<g stroke="#000" stroke-width="0.25" fill="none">';
+      svg += '<rect x="'+x+'" y="'+y+'" width="'+M.w+'" height="'+M.h+'"/>';
+      for(var k=1;k<5;k++){
+        var ly = y + M.hdr + (k-1)*M.row;
+        svg += '<line x1="'+x+'" x2="'+(x+M.w)+'" y1="'+ly+'" y2="'+ly+'"/>';
+      }
+      svg += '<line x1="'+(x+M.col)+'" x2="'+(x+M.col)+'" y1="'+(y+M.hdr)+'" y2="'+(y+M.h)+'"/></g>';
+      svg += '<text x="'+(x+17.76)+'" y="'+(y+10.83)+'" font-size="8">\u5229\u946b\u91d1\u5c5e</text>';
+      svg += '<text x="'+(x+3.9)+'" y="'+(y+23.03)+'" font-size="5.32">日期</text>';
+      svg += '<text x="'+(x+0.98)+'" y="'+(y+34.11)+'" font-size="5">采购号</text>';
+      svg += '<text x="'+(x+4.02)+'" y="'+(y+45.19)+'" font-size="5.32">品名</text>';
+      svg += '<text x="'+(x+4.02)+'" y="'+(y+56.41)+'" font-size="5.32">数量</text>';
+      var cx = x + M.col + (M.w - M.col) / 2;
+      var qt = qtyDisplayText(L.qty_num);
+      var fields = [[L.date,23.27,5.32,false],[L.po,34.26,5,false],[L.part,45.19,5,false],[qt,56.57,5,true]];
+      for(var f=0;f<fields.length;f++){
+        var txt = fields[f][0], by = fields[f][1], sz = fields[f][2], isQ = fields[f][3];
+        var tl = tw(txt, sz) > maxw ? (' textLength="'+maxw+'" lengthAdjust="spacingAndGlyphs"') : '';
+        var idAttr = isQ ? (' id="svgqty-'+pgIdx+'-'+i+'"') : '';
+        svg += '<text'+idAttr+' x="'+cx+'" y="'+(y+by)+'" font-size="'+sz+'" text-anchor="middle"'+tl+'>'+esc(txt)+'</text>';
+      }
+      ovs += '<div class="qty-ov" style="left:'+(x+M.col+0.8).toFixed(2)+'mm;top:'+(y+M.hdr+3*M.row+0.7).toFixed(2)+'mm;width:'+(M.w-M.col-1.6).toFixed(2)+'mm;height:'+(M.row-1.4).toFixed(2)+'mm">'
+          + '<input type="text" class="box-'+'qty-in" data-pg="'+pgIdx+'" data-slot="'+i+'" data-opt="'+L.opt_id+'" data-bidx="'+L.box_idx+'" value="'+esc(L.qty_num)+'" title="直接修改这一箱的数量（打印时自动加上 pcs，留空则空白手写）">'
+          + '<span class="unit-hint">pcs</span></div>';
+    }
+    svg += '</svg>' + ovs;
+    return svg;
+  }
+  function bindOverlayInputs(){
+    document.querySelectorAll('.box-qty-in').forEach(function(inp){
+      inp.addEventListener('input', function(){
+        var pg = inp.getAttribute('data-pg'), slot = inp.getAttribute('data-slot');
+        var optId = inp.getAttribute('data-opt'), bidx = parseInt(inp.getAttribute('data-bidx'), 10);
+        var qTxt = qtyDisplayText(inp.value);
+        var tEl = document.getElementById('svgqty-' + pg + '-' + slot);
+        if(tEl){
+          tEl.textContent = qTxt;
+          if(tw(qTxt, 5) > maxw){ tEl.setAttribute('textLength', maxw); tEl.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+          else { tEl.removeAttribute('textLength'); tEl.removeAttribute('lengthAdjust'); }
+        }
+        var row = document.querySelector('.np-row[data-opt="'+optId+'"]');
+        if(row){
+          var spIn = row.querySelector('.split-in');
+          var parts = parseParts(spIn.value);
+          var nBoxes = parseInt(row.querySelector('.boxes-in').value || '1', 10);
+          while(parts.length < nBoxes) parts.push('');
+          parts[bidx] = (inp.value || '').trim();
+          spIn.value = parts.map(function(p){ return p === '' ? '0' : p; }).join('+');
+          updateRowHint(row);
+          syncUrl();
+        }
+      });
+    });
+  }
+  function rebuildAllPages(){
+    var allLabels = [];
+    document.querySelectorAll('.np-row').forEach(function(row){
+      updateRowHint(row);
+      var chk = row.querySelector('.opt-chk');
+      if(!chk || !chk.checked) return;
+      var optId = row.getAttribute('data-opt');
+      var parts = parseParts(row.querySelector('.split-in').value);
+      if(!parts.length) parts = [row.getAttribute('data-target') || '0'];
+      for(var idx=0;idx<parts.length;idx++){
+        allLabels.push({
+          date: row.getAttribute('data-date'),
+          po: row.getAttribute('data-po'),
+          part: row.getAttribute('data-part'),
+          qty_num: parts[idx],
+          opt_id: optId,
+          box_idx: idx
+        });
+      }
+    });
+    var pages = [];
+    for(var i=0;i<allLabels.length;i+=8) pages.push(allLabels.slice(i, i+8));
+    if(!pages.length) pages.push([]);
+    var wrap = document.getElementById('pages-wrap');
+    wrap.innerHTML = '';
+    pages.forEach(function(pg, idx){
+      var d = document.createElement('div');
+      d.className = 'pg';
+      d.setAttribute('data-pg', String(idx));
+      d.innerHTML = renderSvgPage(pg, idx);
+      wrap.appendChild(d);
+    });
+    document.getElementById('total-lbl-count').textContent = String(allLabels.length);
+    document.getElementById('total-pg-count').textContent = String(pages.length);
+    bindOverlayInputs();
+    syncUrl();
+  }
+  document.querySelectorAll('.np-row').forEach(function(row){
+    updateRowHint(row);
+    var boxIn = row.querySelector('.boxes-in');
+    var spIn = row.querySelector('.split-in');
+    var chk = row.querySelector('.opt-chk');
+    boxIn.addEventListener('input', function(){
+      var n = parseInt(boxIn.value, 10);
+      if(!n || n < 1) return;
+      var tgt = parseFloat(row.getAttribute('data-target') || '0');
+      spIn.value = evenSplit(tgt, n).join('+');
+      rebuildAllPages();
+    });
+    spIn.addEventListener('input', function(){
+      var parts = parseParts(spIn.value);
+      if(parts.length >= 1) boxIn.value = String(parts.length);
+      rebuildAllPages();
+    });
+    chk.addEventListener('change', rebuildAllPages);
+  });
+  bindOverlayInputs();
+})();
+</script>
+</body></html>

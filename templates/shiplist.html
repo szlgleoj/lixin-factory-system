@@ -1,0 +1,72 @@
+{% extends "base.html" %}{% block title %}发货清单{% endblock %}{% block body %}<h1>发货清单</h1>
+<form class="bar" method="get">从 <input type="date" name="from" value="{{d1}}"> 到 <input type="date" name="to" value="{{d2}}">
+<select name="customer"><option value="">全部客户</option>{% for c in customers %}<option {{'selected' if c==cust}}>{{c}}</option>{% endfor %}</select><button class="btn">查询</button></form>
+{% set qs = request.query_string.decode() %}
+<div class="bar">
+  <button type="button" class="btn" onclick="shipOpenSummary()">📋 生成所选出货总单（含照片）</button>
+  <button type="button" class="btn o" onclick="shipOpenSel('/shiplist/maitou', true)">🏷 麦头设置</button>
+  <button type="button" class="btn o" onclick="shipOpenSel('/shiplist/delivery.xlsx', false)">📊 导出所选送货单 Excel（多工作表）</button>
+  <a class="btn o" target="_blank" href="/shiplist/print?{{qs}}">旧版打印汇总</a>
+  <a class="btn o" href="/shiplist/export.xlsx?{{qs}}">下载发货汇总 Excel</a>
+  <a class="btn o" href="/shiplist/export.csv?{{qs}}">下载 CSV</a>
+</div>
+{% if saved_docs %}
+<div class="card" style="padding:10px 14px">
+  <b style="font-size:14px">已保存的出货总单（含照片）：</b>
+  <span class="bar" style="display:inline-flex;margin:0 0 0 8px">
+    {% for d in saved_docs %}
+    <a class="btn s o" target="_blank" href="/shiplist/summary?doc_id={{d.id}}">{{d.doc_no}}（{{d.customer or '总单'}} · {{d.ship_date}}）</a>
+    {% endfor %}
+  </span>
+</div>
+{% endif %}
+
+<h2>待发货清单（下单后自动生成，可勾选导出分表送货单 Excel 或打印麦头）</h2>
+{% for c,rows in pgroups.items() %}<div class="card"><h3 style="margin-top:0">{{c}}</h3>
+<table class="t"><tr><th><input type="checkbox" class="sl-all" onchange="toggleGroup(this)"></th><th>采购单号</th><th>当前进度</th><th>零件号</th><th>描述</th><th>交期</th><th>实际数量</th><th>预留送货单号</th><th>单据打印与确认出货</th></tr>
+{% for x in rows %}{% set r=x.r %}<tr>
+  <td><input type="checkbox" class="sl-item" value="{{r.iid}}" checked></td>
+  <td><a href="/orders/{{r.oid}}"><b>{{r.po_no or '(无单号)'}}</b></a></td>
+  <td><span class="tag {{r.order_status}}">{{r.order_status}}</span></td>
+  <td><b>{{r.part_no}}</b></td>
+  <td>{{r.description}}</td>
+  <td>{{r.delivery_date or '—'}}</td>
+  <td><b>{{x.remain|n}}</b> {{r.unit}}</td>
+  <td>{{x.delivery_no or '—'}}</td>
+  <td style="white-space:nowrap">
+    <a class="btn s g" target="_blank" href="/orders/{{r.oid}}/delivery?item={{r.iid}}">🖨 送货单</a>
+    <a class="btn s g" target="_blank" href="/orders/{{r.oid}}/maitou?item={{r.iid}}">🏷 麦头</a>
+    <a class="btn s ok" href="/orders/{{r.oid}}/lines/{{r.iid}}/complete">确认出货</a>
+  </td>
+</tr>{% endfor %}</table></div>
+{% else %}<div class="card">当前没有待发货的订单明细。</div>{% endfor %}
+
+<h2>已确认出货记录（{{d1}} ~ {{d2}}）</h2>
+{% for c,rows in groups.items() %}<div class="card"><h3 style="margin-top:0">{{c}}</h3><table class="t"><tr><th><input type="checkbox" onchange="toggleGroupSl(this)"></th><th>日期</th><th>采购单号</th><th>零件号</th><th>描述</th><th>出货数量</th><th>箱数</th><th>打印</th></tr>
+{% for x in rows %}{% set r=x.r %}<tr><td><input type="checkbox" class="sl-ship" value="{{r.slid}}"></td><td>{{r.ship_date}}</td><td><a href="/orders/{{r.oid}}">{{r.po_no}}</a></td><td>{{r.part_no}}</td><td>{{r.description}}</td><td>{{r.qty|n}} {{r.unit}}</td><td>{{x.boxes}}</td>
+<td style="white-space:nowrap"><a class="btn s o" target="_blank" href="/shipments/{{r.sid}}/delivery">送货单</a> <a class="btn s o" target="_blank" href="/shipments/{{r.sid}}/maitou">麦头</a> <a class="btn s o" href="/shipments/{{r.sid}}/delivery.xlsx">Excel</a></td></tr>{% endfor %}</table></div>
+{% else %}<div class="card">所选日期范围（{{d1}} ~ {{d2}}）内还没有已确认的出货记录。生产完毕后点击上方待发货清单中的「确认出货」即可生成正式出货记录。</div>{% endfor %}
+
+<script>
+function toggleGroup(chk){
+  chk.closest('table').querySelectorAll('.sl-item').forEach(function(el){ el.checked = chk.checked; });
+}
+function toggleGroupSl(chk){
+  chk.closest('table').querySelectorAll('.sl-ship').forEach(function(el){ el.checked = chk.checked; });
+}
+function shipOpenSel(baseUrl, newTab){
+  var ids = [];
+  document.querySelectorAll('.sl-item:checked').forEach(function(el){ ids.push(el.value); });
+  if(!ids.length){ alert('请先勾选至少一行待发货明细！'); return; }
+  var url = baseUrl + '?' + ids.map(function(id){ return 'item=' + encodeURIComponent(id); }).join('&');
+  if(newTab){ window.open(url, '_blank'); } else { window.location.href = url; }
+}
+function shipOpenSummary(){
+  var params = [];
+  document.querySelectorAll('.sl-ship:checked').forEach(function(el){ params.push('sl=' + encodeURIComponent(el.value)); });
+  document.querySelectorAll('.sl-item:checked').forEach(function(el){ params.push('item=' + encodeURIComponent(el.value)); });
+  if(!params.length){ alert('请先勾选至少一个要加入出货总单的款式！'); return; }
+  window.open('/shiplist/summary?' + params.join('&'), '_blank');
+}
+</script>
+{% endblock %}

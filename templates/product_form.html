@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}{{p.part_no or '新增产品'}}{% endblock %}{% block body %}
+<div class="bar"><h1 style="margin:0">{{'产品 ' ~ p.part_no if p.id else '新增产品'}}</h1><a class="btn s g" href="/products">返回列表</a></div>
+<form method="post" class="card" style="max-width:900px" {% if p.id %}action="/products/{{p.id}}"{% endif %}><fieldset {% if not is_admin %}disabled{% endif %} style="border:0;padding:0;margin:0"><div class="grid">
+{% for k,l in fields %}{% if k!='default_price' or can_prices %}<div {% if k in ('spec','note','process') %}style="grid-column:span 2"{% endif %}><label>{{l}}{{' *' if k=='part_no'}}</label>
+<input type="text" name="{{k}}" value="{{p[k] if p and p[k] is not none else ''}}" {% if k=='process' %}placeholder="如 激光+折弯+焊接+喷粉"{% endif %}></div>{% endif %}{% endfor %}
+<div><label>客户</label><select name="customer_id"><option value="">—</option>{% for c in customers %}<option value="{{c.id}}" {{'selected' if p.customer_id==c.id}}>{{c.name}}</option>{% endfor %}</select></div>
+</div>{% if is_admin %}<p><button class="btn ok">保存</button></p>{% endif %}</fieldset></form>
+{% if p.id %}
+<div class="card" id="dw"><h2 style="margin-top:0">图纸（按零件号自动关联）</h2>
+<table class="t">{% for d in drawings %}<tr><td><a target="_blank" href="/files/drawings/{{d.filename}}">{{d.orig}}</a></td><td>{{d.created.replace('T',' ')}}</td>
+<td>{% if is_admin %}<form method="post" action="/drawings/{{d.id}}/delete" onsubmit="return confirm('删除该图纸？')"><button class="btn s red">删除</button></form>{% endif %}</td></tr>{% else %}<tr><td><span class="miss">⚠ 还没有图纸</span></td></tr>{% endfor %}</table>
+{% if is_admin %}<form method="post" action="/products/{{p.id}}/drawing" enctype="multipart/form-data" class="bar" style="margin-top:8px"><input type="file" name="files" multiple accept=".pdf,.dxf,.dwg,.step,.stp,.png,.jpg,.jpeg,.xlsx"><button class="btn s">上传图纸到此零件号</button></form>{% endif %}</div>
+<div class="card"><h2 style="margin-top:0">订单历史</h2><table class="t"><tr><th>采购单号</th><th>客户</th><th>交期</th><th>数量</th>{% if can_prices %}<th>单价</th>{% endif %}<th>生产</th></tr>
+{% for i in lines %}<tr><td><a href="/orders/{{i.oid}}">{{i.po_no}}</a></td><td>{{i.customer}}</td><td>{{i.delivery_date}}</td><td>{{i.qty|n}} {{i.unit}}</td>{% if can_prices %}<td>{{i.price if i.price is not none else ''}}</td>{% endif %}<td>{{i.line_status}}</td></tr>{% else %}<tr><td colspan="6">暂无</td></tr>{% endfor %}</table></div>
+{% if is_admin %}<form method="post" action="/products/{{p.id}}/delete" onsubmit="return confirm('删除产品资料 {{p.part_no}}？（订单和图纸不受影响）')"><button class="btn s red">删除产品资料</button></form>{% endif %}
+{% endif %}{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}操作日志{% endblock %}{% block body %}<h1>操作日志</h1>
+<form method="get" class="bar"><input type="text" name="q" value="{{kw}}" placeholder="操作 / 内容关键字"><select name="user"><option value="">全部用户</option>{% for x in users %}<option {{'selected' if x==user}}>{{x}}</option>{% endfor %}</select><button class="btn s">筛选</button></form>
+<div class="card"><table class="t"><tr><th>时间</th><th>用户</th><th>IP</th><th>操作</th><th>对象</th><th>内容</th></tr>
+{% for r in rows %}<tr><td style="white-space:nowrap">{{r.ts.replace('T',' ')}}</td><td>{{r.username}}</td><td>{{r.ip}}</td><td>{{r.action}}</td>
+<td>{% if r.entity=='order' and r.entity_id %}<a href="/orders/{{r.entity_id}}">订单#{{r.entity_id}}</a>{% elif r.entity=='product' and r.entity_id %}<a href="/products/{{r.entity_id}}">产品#{{r.entity_id}}</a>{% elif r.entity=='customer' and r.entity_id %}<a href="/customers/{{r.entity_id}}">客户#{{r.entity_id}}</a>{% else %}{{r.entity}}{{('#' ~ r.entity_id) if r.entity_id}}{% endif %}</td><td>{{r.detail}}</td></tr>
+{% else %}<tr><td colspan="6">暂无记录</td></tr>{% endfor %}</table><p><small>最多显示最近 500 条。</small></p></div>{% endblock %}

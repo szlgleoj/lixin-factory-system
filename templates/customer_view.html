@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% block title %}{{c.name}}{% endblock %}{% block body %}
+<div class="bar"><h1 style="margin:0">{{c.name}}{% if c.short_name %} <small class="pill">{{c.short_name}}</small>{% endif %}</h1>
+  {% if is_admin %}
+  <a class="btn s ok" href="/orders/new?customer_id={{c.id}}" data-need-edit-pw="1" data-pw-label="为 {{c.name}} 新建订单">＋ 为该客户新建订单</a>
+  <a class="btn s" href="/customers/{{c.id}}/edit" data-need-edit-pw="1" data-pw-label="编辑客户 {{c.name}}">编辑客户</a>
+  <form method="post" action="/customers/{{c.id}}/delete" class="inline" data-need-edit-pw="1" data-pw-label="删除客户 {{c.name}}" data-confirm="删除该客户「{{c.name}}」？"><button class="btn s red" {% if rows %}disabled title="有订单，不能删除"{% endif %}>删除</button></form>
+  {% endif %}
+  <a class="btn s g" href="/orders/export.xlsx?customer_id={{c.id}}">导出该客户订单 Excel</a>
+</div>
+
+{% if can_prices and stats %}
+<div class="stats">
+  <div class="stat"><div class="n">{{rows|length}}</div><div class="l">累计订单</div></div>
+  <div class="stat"><div class="n" style="font-size:20px">¥{{stats.total_amt|n(2)}}</div><div class="l">累计下单金额</div></div>
+  <div class="stat"><div class="n" style="font-size:20px">¥{{stats.shipped_amt|n(2)}}</div><div class="l">累计已出货金额</div></div>
+  <div class="stat"><div class="n" style="font-size:20px">¥{{stats.inv_amt|n(2)}}</div><div class="l">已开票金额</div></div>
+  <div class="stat warn"><div class="n" style="font-size:20px">¥{{stats.uninv_amt|n(2)}}</div><div class="l">未开票待对账</div></div>
+</div>
+{% endif %}
+
+<div class="card grid" style="font-size:14px">
+  <div>联系人：{{c.contact or '—'}}</div>
+  <div>结算方式：<b>{{c.payment_terms or '—'}}</b></div>
+  <div>开票税号：{{c.tax_id or '—'}}</div>
+  <div>开户行及账号：{{c.bank_info or '—'}}</div>
+  {% if c.note %}<div style="grid-column:1/-1">备注：{{c.note}}</div>{% endif %}
+</div>
+
+<h2>订单（{{rows|length}}）</h2>
+<div class="card"><table class="t">
+  <tr><th>采购单号</th><th>采购日期</th><th>最早未交交期</th><th>订购/已出/剩余</th>{% if can_prices %}<th>总价</th>{% endif %}<th>状态</th><th>操作</th></tr>
+  {% for r in rows %}{% set o=r.o %}<tr class="{{'row-overdue' if r.overdue}}">
+    <td><a href="/orders/{{o.id}}"><b>{{o.po_no or '(无单号)'}}</b></a></td>
+    <td>{{o.po_date or '—'}}</td>
+    <td><span class="due {{'overdue' if r.overdue}}">{{r.next_due or '—'}}</span></td>
+    <td>{{r.ordered|n}}/{{r.shipped|n}}/<b>{{r.remain|n}}</b></td>
+    {% if can_prices %}<td>{{o.total|n(2)}}</td>{% endif %}
+    <td><span class="tag {{o.status}}">{{o.status}}</span></td>
+    <td style="white-space:nowrap">
+      <a class="btn s g" href="/orders/{{o.id}}">查看</a>
+      <a class="btn s g" target="_blank" href="/orders/{{o.id}}/delivery">送货单</a>
+      <a class="btn s g" target="_blank" href="/orders/{{o.id}}/maitou">麦头</a>
+      {% if is_admin %}
+      <a class="btn s" href="/orders/{{o.id}}/edit" data-need-edit-pw="1" data-pw-label="编辑订单 {{o.po_no or o.id}}">编辑</a>
+      <form method="post" action="/orders/{{o.id}}/delete" class="inline" data-need-edit-pw="1" data-pw-label="删除订单 {{o.po_no or o.id}}" data-confirm="确定删除订单「{{o.po_no or '(无单号)'}}」？此操作不可恢复。">
+        <input type="hidden" name="confirm" value="{{o.po_no or '删除'}}">
+        <input type="hidden" name="next" value="/customers/{{c.id}}">
+        <button class="btn s red">删除</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="7">该客户还没有订单</td></tr>{% endfor %}
+</table></div>
+
+{% if products %}
+<h2>该客户的产品资料（{{products|length}}）</h2>
+<div class="card"><table class="t"><tr><th>零件号</th><th>名称</th><th>规格</th><th>材质/工艺</th>{% if can_prices %}<th>默认单价</th>{% endif %}</tr>
+{% for p in products %}<tr><td><a href="/products/{{p.id}}"><b>{{p.part_no}}</b></a></td><td>{{p.name}}</td><td>{{p.spec}}</td>
+<td>{{p.material}} {{p.thickness ~ 'mm' if p.thickness else ''}} {{p.process}}</td>
+{% if can_prices %}<td>{{p.default_price if p.default_price is not none else '—'}}</td>{% endif %}</tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}

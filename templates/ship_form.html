@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}<h1>{{'编辑出货' if edit else '新建出货'}} — {{o.po_no}}</h1>
+<form method="post" enctype="multipart/form-data"><div class="card"><div class="bar"><label>出货日期 <input type="date" name="ship_date" value="{{today}}"></label><label>备注 <input type="text" name="note" value="{{shipment.note if shipment else ''}}" placeholder="如：铝外壳"></label></div>
+<table class="t"><tr><th>零件号</th><th>订购</th><th>{{'其他已出' if edit else '已出'}}</th><th>本次实际出货数量</th><th>分箱(逗号分隔，如 312,312,260,225)</th><th>行备注</th></tr>
+{% for i in items %}<tr><td>{{i.part_no}}<br><small>{{i.description}}</small></td><td>{{i.qty|n}} {{i.unit}}</td><td>{{sm.get(i.id,0)|n}}</td>
+{% set cur = (this_map.get(i.id) if this_map is defined and this_map else None) %}
+<td><input type="number" step="any" name="qty_{{i.id}}" value="{{(cur.qty if cur and cur.qty is not none else [i.qty-sm.get(i.id,0),0]|max)|n}}" style="width:110px"></td>
+<td><input type="text" name="cartons_{{i.id}}" value="{{cur.cartons if cur else ''}}" style="width:220px"></td>
+<td><input type="text" name="remark_{{i.id}}" value="{{cur.remark if cur else ''}}" style="width:120px"></td></tr>{% endfor %}</table>
+<p><small>实际出货数量为准，可与采购数不同；填了分箱而数量留空/为0时，数量=各箱之和。不出货的行填 0。</small></p>
+<p>包装照片（可选，手机可直接拍照）：<input type="file" name="photos" accept="image/*" capture="environment" multiple></p></div>
+<button class="btn ok">{{"保存修改" if edit else "确认出货"}}</button> <a class="btn g" href="/orders/{{o.id}}">取消</a></form>{% endblock %}

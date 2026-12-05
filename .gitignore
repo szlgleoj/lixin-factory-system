@@ -1,0 +1,23 @@
+# Runtime data — database, uploads, session key, logs, auto-backups
+data/
+
+# Local config (copy from .env.example)
+.env
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.Python
+
+# Logs and OS junk
+*.log
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

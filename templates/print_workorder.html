@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>生产工单 {{o.po_no or ('#' ~ o.id)}}</title><style>
+@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#000;margin:0;font-size:13px}
+.page{width:190mm;margin:0 auto;padding:4mm}
+h1{text-align:center;font-size:22px;margin:0 0 8px;letter-spacing:3px}
+.sub{text-align:center;font-size:13px;margin-bottom:10px;color:#333}
+.meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 12px;border:1px solid #000;padding:8px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:6px 5px;text-align:left;vertical-align:top}
+th{background:#f2f2f2;text-align:center;white-space:nowrap}
+.c{text-align:center}.r{text-align:right}
+.sigs{display:flex;justify-content:space-between;margin-top:16px;padding:0 10px}
+.np{position:fixed;right:12px;top:12px}@media print{.np{display:none}}
+</style></head><body>
+<div class="np"><button onclick="window.print()" style="padding:8px 16px;font-size:14px;cursor:pointer">🖨 打印工单</button></div>
+<div class="page">
+  <h1>{{C.name}} 生产工单</h1>
+  <div class="sub">内部生产流转单（不含价格） · 打印日期：{{today}}</div>
+  <div class="meta">
+    <div><b>采购单号：</b>{{o.po_no or '—'}}</div>
+    <div><b>客户：</b>{{cust.short_name or cust.name or o.customer or '—'}}</div>
+    <div><b>下单日期：</b>{{o.po_date or '—'}}</div>
+    <div><b>收货/版本：</b>{{o.ship_to or '—'}} / {{o.version or '—'}}</div>
+    <div><b>审批人：</b>{{o.approver or '—'}}</div>
+    <div><b>订单备注：</b>{{o.note or '—'}}</div>
+  </div>
+  <table>
+    <tr><th>项号</th><th>零件号</th><th>名称/版本</th><th>材质 / 厚度 / 工艺</th><th>规格描述</th><th>数量</th><th>交期</th><th>图纸</th><th>备注</th><th>完工/质检</th></tr>
+    {% for x in its %}{% set i=x.i %}
+    <tr>
+      <td class="c">{{i.seq}}</td>
+      <td><b>{{i.part_no}}</b></td>
+      <td class="c">{{i.type}} {{i.rev}}</td>
+      <td>{% if x.product %}{{x.product.material}} {{x.product.thickness ~ 'mm' if x.product.thickness else ''}}<br>{{x.product.process}}{% else %}—{% endif %}</td>
+      <td>{{i.description}}</td>
+      <td class="r"><b>{{i.qty|n}}</b> {{i.unit}}</td>
+      <td class="c">{{i.delivery_date or '—'}}</td>
+      <td class="c">{{'有 (' ~ (x.drawings|length) ~ ')' if x.drawings else '缺图纸'}}</td>
+      <td>{{i.note or ''}}</td>
+      <td style="width:65px"></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="sigs">
+    <span>制单：____________</span>
+    <span>下料/激光：____________</span>
+    <span>折弯/焊接：____________</span>
+    <span>品检(QC)：____________</span>
+    <span>入库/包装：____________</span>
+  </div>
+</div>
+</body></html>

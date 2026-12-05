@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% block title %}安全与系统设置{% endblock %}{% block body %}
+<h1>安全与系统设置</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">🔒 1. 编辑验证密码（防误改与防泄密）</h2>
+  <p style="font-size:14px;color:#475569">开启后，新建、修改或删除<b>订单信息、客户信息</b>（以及下载完整备份）时会弹出密码验证窗口；上传/管理图纸不需要验证。
+  {% if edit_pw_is_default %}<br><span class="miss">当前仍使用初始密码 123456，建议勾选下方「与登录密码保持一致」或在右上角修改登录密码。</span>{% endif %}</p>
+  <form method="post">
+    <input type="hidden" name="what" value="edit_pw">
+    <p><label><input type="checkbox" name="edit_pw_enabled" value="1" {{'checked' if edit_pw_enabled}}> <b>开启编辑订单/客户时的密码弹窗验证</b></label></p>
+    <p><label><input type="checkbox" name="edit_pw_sync_login" value="1" {{'checked' if edit_pw_sync_login}}> <b>与管理员登录密码保持一致（推荐，改登录密码时自动同步）</b></label></p>
+    <p><label>验证有效时间：<br>
+      <select name="edit_pw_ttl">
+        {% for k, label in edit_pw_ttls %}<option value="{{k}}" {{'selected' if k==edit_pw_ttl_val}}>{{label}}</option>{% endfor %}
+      </select></label></p>
+    <details style="margin-bottom:10px">
+      <summary style="cursor:pointer;color:#1f6feb;font-size:14px">如需单独设置一个 6 位编辑密码，点此展开</summary>
+      <div class="grid" style="max-width:720px;margin-top:8px">
+        <div><label>当前密码（登录密码或原编辑密码）</label><input type="password" name="old_edit_pw" autocomplete="off" placeholder="修改密码时填写"></div>
+        <div><label>新编辑密码（至少 6 位，可设 6 位数字）</label><input type="password" name="new_edit_pw" autocomplete="new-password" placeholder="例如 654321"></div>
+        <div><label>再输一次新编辑密码</label><input type="password" name="new_edit_pw2" autocomplete="new-password"></div>
+      </div>
+    </details>
+    <p style="margin-bottom:0"><button class="btn ok">保存密码设置</button></p>
+  </form>
+</div>
+
+<div class="card"><h2 style="margin-top:0">🛡 2. 外部访问防火墙（谁能打开本系统）</h2>
+<p>当前模式：<b>{{'🔒 仅本台电脑可用（最安全）' if bound=='127.0.0.1' else ('📶 允许同一 WiFi 下设备访问' if bound else '（测试模式）')}}</b>
+{% if bound and bound!='127.0.0.1' %}<br>车间手机连接地址：{% for ip in lan_ips %}<code>http://{{ip}}:{{port}}</code> {% endfor %}{% endif %}</p>
+<form method="post"><input type="hidden" name="what" value="network">
+<p><label><input type="checkbox" name="allow_lan" value="1" {{'checked' if allow_lan}} {{'disabled' if env_lan is not none}}> 允许同一 WiFi 下的车间手机/电脑访问（不勾选则仅本台电脑可打开，外网和同 WiFi 其他人一律进不来）。修改后重启系统生效。</label></p>
+<details style="margin-bottom:10px">
+  <summary style="cursor:pointer;color:#5c6770;font-size:13px">高级：限制只允许指定电脑/手机 IP 访问（可选，留空不限制）</summary>
+  <p style="margin-top:6px"><textarea name="ip_allowlist" rows="2" style="width:100%;max-width:520px" placeholder="例如 192.168.1.20, 192.168.1.50" {{'disabled' if env_allow is not none}}>{{ip_allowlist}}</textarea></p>
+</details>
+<button class="btn">保存访问设置</button></form>
+<ul style="font-size:13px;color:#5c6770;margin-bottom:0">
+  <li>系统已自动启用防暴力破解（连续输错 5 次锁定 15 分钟）、{{'%g' % idle}} 小时无操作自动退出、上传文件加密隔离与全流程操作记录。</li>
+</ul></div>
+
+<div class="card"><h2 style="margin-top:0">🖨 3. 默认送货单打印样式</h2>
+<form method="post"><input type="hidden" name="what" value="style">{% for k,v in styles.items() %}
+<label style="display:block;margin:6px 0"><input type="radio" name="delivery_style" value="{{k}}" {{'checked' if k==style}}> {{v[0]}}</label>{% endfor %}<p style="margin-bottom:0"><button class="btn ok">保存样式</button></p></form></div>
+
+<div class="card"><h2 style="margin-top:0">💾 4. 数据自动备份与下载</h2>
+<form method="post" action="/settings/backup"><button class="btn ok">⬇ 下载完整备份（数据库 + 采购单 + 图纸 + 照片）</button></form>
+<p style="font-size:14px">系统每天自动把数据库备份到 <code>data/backups</code>（保留最近 30 天）。建议定期下载完整备份拷到 U 盘。</p>
+{% if backups %}<table class="t" style="max-width:480px"><tr><th>自动备份</th><th>大小</th></tr>{% for f,kb in backups[:10] %}<tr><td><a href="/settings/backups/{{f}}">{{f}}</a></td><td>{{kb|round(1)}} KB</td></tr>{% endfor %}</table>{% endif %}</div>
+
+<div class="card danger"><h2 style="margin-top:0">清空业务数据</h2>
+<p>删除全部订单、客户、产品、图纸、出货记录和上传文件。用户帐号、操作日志和设置保留。<b>不可恢复，请先下载备份。</b></p>
+<form method="post" action="/settings/clear" onsubmit="return confirm('确定清空全部业务数据？')"><label>请输入「确认清空」<input type="text" name="confirm" placeholder="确认清空" autocomplete="off"></label> <button class="btn red">清空数据</button></form></div>
+{% endblock %}

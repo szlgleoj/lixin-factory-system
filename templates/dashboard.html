@@ -1,0 +1,110 @@
+{% extends "base.html" %}{% block title %}首页看板{% endblock %}{% block body %}
+<div class="bar">
+  <h1 style="margin:0">首页看板</h1>
+  {% if is_admin %}
+  <a class="btn" href="/orders/new" data-need-edit-pw="1" data-pw-label="新建订单">＋ 新建订单</a>
+  <a class="btn ok" href="/customers/new" data-need-edit-pw="1" data-pw-label="新增客户">＋ 新增客户</a>
+  {% endif %}
+  <a class="btn g" href="/orders">全部订单</a>
+  <a class="btn g" href="/customers">客户管理</a>
+  <a class="btn g" href="/shiplist">发货清单</a>
+  {% if is_admin %}<a class="btn g" href="/invoicing">开票对账</a>{% endif %}
+</div>
+
+<div class="stats">
+  <a class="stat" href="/orders"><div class="n">{{total}}</div><div class="l">全部订单</div></a>
+  {% for st in STATUSES %}<a class="stat" href="/orders?status={{st}}"><div class="n">{{counts[st]}}</div><div class="l">{{st}}</div></a>{% endfor %}
+  <a class="stat warn" href="/orders?overdue=1"><div class="n">{{overdue|length}}</div><div class="l">逾期订单</div></a>
+  <a class="stat amber" href="/orders?due7=1"><div class="n">{{soon|length}}</div><div class="l">7 天内到期</div></a>
+  <a class="stat" href="#missing"><div class="n">{{n_missing}}</div><div class="l">缺图纸行</div></a>
+  <a class="stat" href="/customers"><div class="n">{{cust_count}}</div><div class="l">合作客户</div></a>
+  {% if can_prices %}<a class="stat" href="/orders?sort=due"><div class="n" style="font-size:20px">¥{{open_amount|n(0)}}</div><div class="l">在制/未结金额</div></a>{% endif %}
+</div>
+
+{% macro duegrid(groups, cls) %}
+<table class="t">
+  <tr><th>采购单号</th><th>客户</th><th>零件号</th><th>交期</th><th>剩余</th><th>生产</th><th>操作与打印</th></tr>
+  {% for g in groups %}{% set o=g.o %}{% set fl=g.flow %}{% for x in g.lines %}
+  <tr>
+    {% if loop.first %}
+    <td rowspan="{{g.lines|length}}"><a href="/orders/{{o.id}}"><b>{{o.po_no or '(无单号)'}}</b></a><br><span class="tag {{o.status}}">{{o.status}}</span></td>
+    <td rowspan="{{g.lines|length}}">{{o.customer}}</td>
+    {% endif %}
+    <td>{{x.i.part_no}}</td>
+    <td><span class="due {{cls}}">{{x.i.delivery_date}}{% if x.due_label %}<span class="due-badge">·{{x.due_label}}</span>{% endif %}</span></td>
+    <td>{{x.remain|n}} {{x.i.unit}}</td>
+    <td><span class="ls {{x.i.line_status}}">{{x.i.line_status}}</span></td>
+    <td><div class="ops-wrap">
+      {% if x.remain > 0 %}<a class="btn s ok" href="/orders/{{o.id}}/lines/{{x.i.id}}/complete">出货</a>{% endif %}
+      {% if loop.first %}
+        {% if fl.action in ('start_prod','finish_prod','quick_ship') %}
+        <form method="post" action="/orders/{{o.id}}/advance" class="inline">
+          <input type="hidden" name="action" value="{{fl.action}}">
+          <input type="hidden" name="next" value="/">
+          <button class="btn s">{{fl.btn}}</button>
+        </form>
+        {% endif %}
+        <a class="btn s g" target="_blank" href="/orders/{{o.id}}/delivery">送货单</a>
+        <a class="btn s g" target="_blank" href="/orders/{{o.id}}/maitou">麦头</a>
+        <a class="btn s g" href="/orders/{{o.id}}">查看</a>
+        {% if is_admin %}
+        <a class="btn s" href="/orders/{{o.id}}/edit" data-need-edit-pw="1" data-pw-label="编辑订单 {{o.po_no or o.id}}">编辑</a>
+        <form method="post" action="/orders/{{o.id}}/delete" class="inline" data-need-edit-pw="1" data-pw-label="删除订单 {{o.po_no or o.id}}" data-confirm="确定删除订单「{{o.po_no or '(无单号)'}}」及其全部出货记录？此操作不可恢复。">
+          <input type="hidden" name="confirm" value="{{o.po_no or '删除'}}">
+          <input type="hidden" name="next" value="/">
+          <button class="btn s red">删除</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </div></td>
+  </tr>
+  {% endfor %}{% endfor %}
+</table>
+{% endmacro %}
+
+{% if ready %}
+<div class="card"><h2 style="margin-top:0;color:#075985">📦 待发货订单（{{ready|length}} 张，生产已完工）</h2>
+  <table class="t"><tr><th>采购单号</th><th>客户</th><th>零件数</th><th>提醒</th><th>单据打印与确认出货</th></tr>
+  {% for g in ready %}{% set o=g.o %}<tr>
+    <td><a href="/orders/{{o.id}}"><b>{{o.po_no or '(无单号)'}}</b></a></td>
+    <td>{{o.customer}}</td>
+    <td>{{g.lines|length}} 项</td>
+    <td>{{g.flow.hint}}</td>
+    <td style="white-space:nowrap">
+      <a class="btn s g" target="_blank" href="/orders/{{o.id}}/delivery">🖨 送货单</a>
+      <a class="btn s g" target="_blank" href="/orders/{{o.id}}/maitou">🏷 麦头</a>
+      <form method="post" action="/orders/{{o.id}}/advance" class="inline">
+        <input type="hidden" name="action" value="quick_ship">
+        <input type="hidden" name="next" value="/">
+        <button class="btn s ok">📦 确认出货</button>
+      </form>
+      <a class="btn s g" href="/orders/{{o.id}}">查看</a>
+    </td>
+  </tr>{% endfor %}</table>
+</div>
+{% endif %}
+
+<div class="cols">
+<div class="card"><h2 style="margin-top:0;color:#b42318">逾期未交（{{overdue|length}} 张订单）</h2>{% if overdue %}{{duegrid(overdue,'overdue')}}{% else %}<p>没有逾期的订单。</p>{% endif %}</div>
+<div class="card"><h2 style="margin-top:0;color:#b54708">7 天内到期（{{soon|length}} 张订单）</h2>{% if soon %}{{duegrid(soon,'soon')}}{% else %}<p>未来 7 天没有到期的明细。</p>{% endif %}</div>
+</div>
+
+<div class="card"><h2 style="margin-top:0">今日出货（{{today}}）</h2>
+{% if today_ships %}<table class="t"><tr><th>送货单号</th><th>采购单号</th><th>客户</th><th>零件号</th><th>数量</th><th></th></tr>
+{% for r in today_ships %}<tr><td>{{r.line_no or '—'}}</td><td><a href="/orders/{{r.order_id}}">{{r.po_no}}</a></td><td>{{r.customer}}</td><td>{{r.part_no}}</td><td>{{r.qty|n}} {{r.unit}}</td>
+<td><a class="btn s g" href="/orders/{{r.order_id}}">查看订单</a> <a class="btn s ok" target="_blank" href="/shipments/{{r.id}}/delivery">送货单</a></td></tr>{% endfor %}</table>
+{% else %}<p>今天还没有确认出货的记录。</p>{% endif %}</div>
+
+<div class="card" id="missing"><h2 style="margin-top:0">缺图纸提醒（按订单，仅未出齐的明细）</h2>
+{% if missing %}<table class="t"><tr><th>采购单号</th><th>客户</th><th>零件号</th><th>描述</th><th>交期</th><th>操作</th></tr>
+{% for g in missing %}{% set o=g.o %}{% for x in g.lines %}<tr>
+  {% if loop.first %}<td rowspan="{{g.lines|length}}"><a href="/orders/{{o.id}}"><b>{{o.po_no or '(无单号)'}}</b></a></td><td rowspan="{{g.lines|length}}">{{o.customer}}</td>{% endif %}
+  <td><span class="miss">{{x.i.part_no}}</span></td><td>{{x.i.description}}</td><td>{{x.i.delivery_date}}</td>
+  {% if loop.first %}<td rowspan="{{g.lines|length}}" style="white-space:nowrap">
+    <a class="btn s g" href="/orders/{{o.id}}">查看</a>
+    {% if is_admin %}<a class="btn s" href="/orders/{{o.id}}/edit" data-need-edit-pw="1" data-pw-label="编辑订单 {{o.po_no or o.id}}">编辑</a>{% endif %}
+  </td>{% endif %}
+</tr>{% endfor %}{% endfor %}</table>
+<p><a href="/drawings">去图纸库上传</a>（文件名用零件号，例如 D10.DEM10001.00.pdf，会自动匹配）</p>
+{% else %}<p>未出齐的明细都已有图纸。</p>{% endif %}</div>
+{% endblock %}

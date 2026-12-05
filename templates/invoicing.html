@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}开票{% endblock %}{% block body %}<h1>开票 / 对账</h1>
+<form method="get" class="bar"><select name="customer"><option value="">全部客户</option>{% for c in customers %}<option {{'selected' if c==cust}}>{{c}}</option>{% endfor %}</select><button class="btn s">筛选</button></form>
+<h2>未开票出货</h2>
+<form method="post">{% for c,rows in groups.items() %}<div class="card"><h3 style="margin-top:0">{{c}}</h3><table class="t"><tr><th></th><th>出货日期</th><th>采购单号</th><th>金额(未税)</th><th>税</th><th>价税合计</th></tr>
+{% for r in rows %}<tr><td><input type="checkbox" name="sid" value="{{r.s.id}}"></td><td>{{r.s.ship_date}}</td><td><a href="/orders/{{r.s.order_id}}#s{{r.s.id}}">{{r.s.po_no}}</a></td><td>{{r.amt|n(2)}}</td><td>{{r.tax|n(2)}}</td><td>{{r.tot|n(2)}}</td></tr>{% endfor %}
+<tr><td colspan="3"><b>合计</b></td><td><b>{{rows|sum(attribute='amt')|n(2)}}</b></td><td><b>{{rows|sum(attribute='tax')|n(2)}}</b></td><td><b>{{rows|sum(attribute='tot')|n(2)}}</b></td></tr></table></div>
+{% else %}<div class="card">没有未开票的出货</div>{% endfor %}
+{% if groups %}<div class="bar"><input type="text" name="invoice_no" placeholder="发票号（可选）"><label>开票日期 <input type="date" name="invoice_date" value="{{today}}"></label><button class="btn ok">标记所选为已开票</button></div>{% endif %}</form>
+<h2>已开票（最近 100 笔，可修改发票号/日期或撤销）</h2><div class="card"><table class="t"><tr><th>客户</th><th>采购单号</th><th>出货日期</th><th>金额(未税)</th><th>发票号 / 开票日期</th><th></th></tr>
+{% for x in done %}{% set s=x.s %}<tr><td>{{s.customer}}</td><td><a href="/orders/{{s.order_id}}#s{{s.id}}">{{s.po_no}}</a></td><td>{{s.ship_date}}</td><td>{{x.amt|n(2)}}</td>
+<td><form method="post" action="/shipments/{{s.id}}/invoice" class="bar" style="margin:0" data-need-edit-pw="1" data-pw-label="修改发票信息"><input type="text" name="invoice_no" value="{{s.invoice_no or ''}}" style="width:120px"><input type="date" name="invoice_date" value="{{s.invoice_date or ''}}"><button class="btn s">保存</button></form></td>
+<td><form method="post" action="/shipments/{{s.id}}/uninvoice" data-need-edit-pw="1" data-pw-label="撤销开票" data-confirm="撤销该笔开票？"><button class="btn s g">撤销开票</button></form></td></tr>{% else %}<tr><td colspan="6">暂无</td></tr>{% endfor %}</table></div>{% endblock %}

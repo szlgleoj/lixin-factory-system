@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>送货单 {{o.po_no}}{% if n_sheets and n_sheets>1 %} · {{n_sheets}}张{% endif %}</title><style>
+@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0}body{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#000}
+.page{width:210mm;height:297mm;padding:12mm;position:relative;overflow:hidden}
+.box{border:.4mm solid #000;height:273mm}
+h1{text-align:center;font-size:30pt;letter-spacing:8mm;margin:0;padding:8mm 0 6mm;font-weight:700}
+.row{display:flex;font-size:12pt;padding:2.2mm 4mm;border-top:.3mm solid #000}.row span{flex:1}.row span.r{flex:1;padding-left:4mm}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:.3mm solid #000;text-align:center;height:11mm;font-size:12pt;padding:0 1mm;overflow:hidden}
+th{font-weight:600}table{border-left:0;border-right:0}tr>*:first-child{border-left:0}tr>*:last-child{border-right:0}
+.sig{display:flex;justify-content:space-between;padding:10mm 14mm;font-size:13pt;margin-top:6mm}
+.np{position:fixed;right:6mm;top:6mm}@media print{.np{display:none}}
+.page{page-break-after:always;break-after:page}
+.page:last-of-type{page-break-after:auto;break-after:auto}
+@media screen{body{background:#c8c8c8}.page{background:#fff;margin:0 auto 8mm;box-shadow:0 0 5mm #0003}}
+
+</style></head><body>
+{% include "_delivery_toolbar.html" %}
+{% for sheet in sheets %}
+{% set rows = sheet.rows %}
+{% set delivery_no = sheet.delivery_no %}
+{% set total = sheet.total %}
+{% set total_cn = sheet.total_cn %}
+{% set total_qty = sheet.total_qty %}
+{% set total_boxes = sheet.total_boxes %}
+{% set blank = sheet.blank %}
+{% set page_i = loop.index %}
+{% set page_n = sheets|length %}
+<div class="page"><div class="box">
+<h1>送货单</h1>
+<div class="row"><span>采购单号：<b>{{o.po_no or '—'}}</b></span><span class="r">页码：第 {{page_i}} / {{page_n}} 页</span></div>
+<div class="row"><span>收货单位：{{(cust.name if cust and cust.name else o.customer) or "—"}}</span></div>
+<div class="row"><span>送货方：{{C.name}}</span><span class="r">地址：{{C.addr}}</span></div>
+<div class="row" style="border-bottom:0"><span>电　话：{{C.phone}}</span><span class="r">日期：{{s.ship_date|cn_date}}</span></div>
+<table><colgroup><col style="width:12mm"><col style="width:52mm"><col style="width:24mm"><col style="width:26mm"><col style="width:26mm"><col></colgroup>
+<tr><th>序号</th><th>品名标准</th><th>数量(套)</th><th>单价</th><th>小计</th><th>备注</th></tr>
+{% for r in rows %}<tr><td>{{loop.index}}</td><td>{{r.part}}</td><td>{{r.qty}}</td><td>{{r.price}}</td><td>{{r.amt}}</td><td>{{r.remark}}</td></tr>{% endfor %}
+{% for _ in range(blank) %}<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}
+<tr><td></td><td></td><td></td><td>合计</td><td>{{total if show else '/'}}</td><td></td></tr></table>
+<div class="sig"><span>送货人（签字或盖章）</span><span>收货人（签字或盖章）</span></div></div></div>{% endfor %}
+</body></html>

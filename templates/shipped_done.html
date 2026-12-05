@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}出货完成{% endblock %}{% block body %}
+<h1>出货完成</h1>
+<div class="card">
+  <p>采购单 <b>{{o.po_no}}</b>　客户 <b>{{cust.name if cust else o.customer}}</b>　日期 {{s.ship_date|cn_date}}</p>
+  <table class="t"><tr><th>送货单号</th><th>零件号</th><th>数量</th><th>分箱</th></tr>
+  {% for l in lines %}<tr><td>{{l.delivery_no}}</td><td>{{l.part_no}}</td><td>{{l.qty|n}} {{l.unit}}</td><td>{{l.cartons}}</td></tr>{% endfor %}
+  </table>
+  <p class="bar" style="margin-top:16px">
+    <a class="btn ok" target="_blank" href="/shipments/{{s.id}}/delivery">打印送货单</a>
+    <a class="btn" target="_blank" href="/shipments/{{s.id}}/maitou">打印麦头</a>
+    <a class="btn g" href="/orders/{{o.id}}">返回工单</a>
+  </p>
+  <p><small>送货单一型号一张。麦头按箱打印，不会和其他型号混在同一张 A4 上。</small></p>
+</div>
+<script>window.open("/shipments/{{s.id}}/delivery","_blank");</script>
+{% endblock %}

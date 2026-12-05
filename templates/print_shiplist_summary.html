@@ -1,0 +1,150 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>出货清单 {{ doc_no }}</title><style>
+@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:"Microsoft YaHei","微软雅黑","Noto Sans CJK SC",sans-serif;color:#1e293b}
+.sheet{width:210mm;min-height:297mm;background:#fff;margin:0 auto;display:flex;flex-direction:column}
+.hdr{background:#163344;color:#fff;padding:7mm 14mm 6mm;border-bottom:1mm solid #c5a358}
+.hdr .brand{display:flex;align-items:center;gap:2.5mm;font-size:10pt;color:#e2e8f0;margin-bottom:2.5mm}
+.hdr .logo{width:6mm;height:6mm;border:0.55mm solid #c5a358;color:#c5a358;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:10pt;line-height:1}
+.hdr h1{margin:0;font-size:24pt;letter-spacing:2.5mm;line-height:1.1;font-weight:700}
+.hdr .en{font-size:9pt;letter-spacing:1.2mm;color:#c5a358;margin-top:1.5mm;font-weight:600}
+.content{padding:6mm 14mm 10mm;flex:1;display:flex;flex-direction:column}
+.meta{display:grid;grid-template-columns:1fr 1fr;row-gap:3mm;column-gap:10mm;font-size:10.5pt;padding-bottom:4.5mm;border-bottom:0.25mm solid #cbd5e1;margin-bottom:5mm}
+.meta .lbl{color:#64748b;margin-right:3mm}
+.meta b{color:#0f172a;font-size:11.5pt}
+table.sl{width:100%;border-collapse:collapse;font-size:10.5pt}
+table.sl th{background:#163344;color:#fff;padding:2.6mm 2.5mm;text-align:center;font-weight:600;border:0}
+table.sl td{padding:2.8mm 2.5mm;text-align:center;border-bottom:0.22mm solid #e2e8f0}
+table.sl tbody tr:nth-child(even){background:#f8fafc}
+table.sl td.bold{font-weight:700;color:#0f172a}
+table.sl tr.sum td{background:#163344;color:#fff;font-weight:700;border:0;padding:3mm 2.5mm;font-size:11pt}
+.photos-wrap{margin-top:6mm;text-align:center}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(80mm,1fr));gap:4mm;justify-items:center}
+.photo-card{position:relative;display:inline-block}
+.photo-card img{max-width:100%;max-height:112mm;border-radius:3px;border:0.25mm solid #cbd5e1;display:block;object-fit:contain}
+.photo-del{position:absolute;top:4px;right:4px;background:rgba(185,28,28,.88);color:#fff;border:0;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:12px}
+.photo-cap{font-size:9.5pt;color:#475569;margin-top:3mm}
+.foot-note{margin-top:auto;padding-top:5mm;border-top:0.2mm solid #e2e8f0;text-align:center;font-size:9.5pt;color:#64748b}
+
+/* non-print setup panel */
+.np{max-width:210mm;margin:10px auto 12px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.08);font-size:13px}
+.np h3{margin:0 0 8px;font-size:15px;color:#163344;display:flex;justify-content:space-between;align-items:center}
+.np-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:10px}
+.np label{display:block;font-size:12px;color:#64748b;margin-bottom:2px}
+.np input[type=text],.np input[type=date]{width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:4px;font:inherit}
+.np-rows{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.np-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;padding:4px 8px}
+.np-r input{width:170px;padding:4px 6px}
+.btn{display:inline-block;background:#163344;color:#fff;border:0;border-radius:5px;padding:6px 14px;cursor:pointer;font:inherit;text-decoration:none}
+.btn.o{background:#fff;color:#163344;border:1px solid #cbd5e1}
+.flash{max-width:210mm;margin:8px auto;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:8px 12px;border-radius:6px;font-size:13px}
+@media screen{body{background:#e2e8f0;padding:8px 12px 24px}.sheet{box-shadow:0 2px 12px rgba(0,0,0,.18)}}
+@media print{.np,.photo-del,.flash{display:none!important}body{background:#fff;padding:0}.sheet{box-shadow:none;margin:0;min-height:296.8mm}}
+</style></head><body>
+{% with ms = get_flashed_messages() %}{% if ms %}<div class="flash">{% for m in ms %}{{m}} {% endfor %}</div>{% endif %}{% endwith %}
+<div class="np">
+  <h3>
+    <span>出货清单（总单）设置与实物照片上传</span>
+    <span style="display:flex;gap:8px">
+      <button type="button" class="btn o" onclick="window.close()">返回</button>
+      <button type="button" class="btn" onclick="print()">🖨 打印 / 存PDF (A4)</button>
+    </span>
+  </h3>
+  <form method="post" action="/shiplist/summary/save" enctype="multipart/form-data">
+    <input type="hidden" name="doc_id" value="{{ doc_id or '' }}">
+    <input type="hidden" name="row_keys_json" value='{{ row_keys | tojson }}'>
+    <div class="np-grid">
+      <div><label>发货日期</label><input type="date" name="ship_date" value="{{ ship_date }}"></div>
+      <div><label>单据编号</label><input type="text" name="doc_no" value="{{ doc_no }}"></div>
+      <div><label>客户名称</label><input type="text" name="customer" value="{{ customer }}"></div>
+      <div><label>联系电话</label><input type="text" name="phone" value="{{ phone }}"></div>
+    </div>
+    <div class="np-rows">
+      {% for r in rows %}
+      <div class="np-r">
+        <span style="min-width:90px"><b>{{ r.po_no }}</b></span>
+        <span style="min-width:130px">{{ r.part_no }}</span>
+        <span>每箱数量（支持如 312+225+312+260）：</span>
+        <input type="text" name="split_{{ r.row_key }}" value="{{ r.split }}">
+        <small style="color:#64748b">当前 {{ r.boxes }} 箱 / 共 {{ r.qty|n }} pcs</small>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+      <div>
+        <label style="display:inline;color:#163344;font-weight:600;margin-right:6px">上传真实发货照片（可多选）：</label>
+        <input type="file" name="photos" accept="image/jpeg,image/png" multiple>
+      </div>
+      <button type="submit" class="btn">💾 保存设置并生成总单 / 上传照片</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet">
+  <div class="hdr">
+    <div class="brand"><span class="logo">L</span><span>{{ C.name }}</span></div>
+    <h1>出货清单</h1>
+    <div class="en">SHIPPING LIST</div>
+  </div>
+  <div class="content">
+    <div class="meta">
+      <div><span class="lbl">发货日期</span><b>{{ ship_date | cn_date }}</b></div>
+      <div><span class="lbl">单据编号</span><b>{{ doc_no }}</b></div>
+      <div><span class="lbl">客户名称</span><b>{{ customer }}</b></div>
+      <div><span class="lbl">联系电话</span><b>{{ phone }}</b></div>
+    </div>
+    <table class="sl">
+      <thead>
+        <tr>
+          <th style="width:12mm">序号</th>
+          <th style="width:28mm">采购单号</th>
+          <th style="width:42mm">零件号</th>
+          <th style="width:16mm">箱数</th>
+          <th>每箱数量</th>
+          <th style="width:28mm">数量(pcs)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td class="bold">{{ r.po_no }}</td>
+          <td class="bold">{{ r.part_no }}</td>
+          <td>{{ r.boxes }}</td>
+          <td class="{{ 'bold' if r.boxes > 1 else '' }}">{{ r.per_box }}</td>
+          <td>{{ r.qty|n }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="sum">
+          <td colspan="3">合计</td>
+          <td>{{ total_boxes }} 箱</td>
+          <td></td>
+          <td>{{ total_qty|n }} pcs</td>
+        </tr>
+      </tbody>
+    </table>
+
+    {% if photos %}
+    <div class="photos-wrap">
+      <div class="photo-grid">
+        {% for p in photos %}
+        <div class="photo-card">
+          <img src="/files/photos/{{ p.filename }}" alt="实物包装照片">
+          {% if p.id %}
+          <form method="post" action="/shiplist/summary/photos/{{ p.id }}/delete" style="display:inline">
+            <button type="submit" class="photo-del" title="删除此照片">删除</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="photo-cap">实物包装照片（共{{ total_boxes }}箱）</div>
+    </div>
+    {% else %}
+    <div class="photos-wrap" style="border:1px dashed #cbd5e1;border-radius:6px;padding:12mm 6mm;color:#94a3b8;font-size:10pt">
+      请在上方「上传真实发货照片」选择打包好的货物照片并点保存，此处会自动展示实物照片（打印时不显示此提示框）
+    </div>
+    {% endif %}
+
+    <div class="foot-note">如有疑问请随时联系，谢谢！</div>
+  </div>
+</div>
+</body></html>

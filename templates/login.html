@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}登录{% endblock %}{% block body %}<div class="card" style="max-width:360px;margin:60px auto"><h1 style="font-size:20px">{{C.name}}</h1>
+<form method="post"><p><label>用户名<br><input type="text" name="u" value="{{username or ''}}" style="width:100%" autocomplete="username" required></label></p>
+<p><label>密码<br><input type="password" name="p" style="width:100%" autocomplete="current-password" autofocus required></label></p><button class="btn">登录</button></form>
+<p style="color:#5c6770;font-size:13px">连续输错 5 次将锁定 15 分钟。忘记密码请让管理员重置，或在本机运行 <code>reset_admin.bat</code>。</p></div>{% endblock %}

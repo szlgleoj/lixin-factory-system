@@ -1,0 +1,218 @@
+{% extends "base.html" %}{% block title %}{{'核对采购单' if review else ('新建订单' if new else '编辑订单')}}{% endblock %}{% block body %}
+<div class="bar">
+  <h1 style="margin:0">{{'核对采购单' if review else ('新建订单' if new else '编辑订单')}}{% if o and o.po_no %} — {{o.po_no}}{% endif %}</h1>
+  {% if not new %}<a class="btn s g" href="/orders/{{o.id}}">返回工单</a>{% else %}<a class="btn s g" href="/orders">返回订单列表</a>{% endif %}
+</div>
+
+{% if show_upload %}
+<div class="card"><h2 style="margin-top:0">① 上传采购单自动识别（PDF 或图片，手机可拍照）</h2>
+  <form method="post" enctype="multipart/form-data" class="bar" style="margin-bottom:0">
+    <input type="file" name="po" accept=".pdf,.png,.jpg,.jpeg" capture="environment">
+    <button class="btn">上传并识别</button>
+    <a class="btn g" href="#form">没有采购单，直接手工录入</a>
+  </form>
+</div>
+{% endif %}
+
+{% if msg %}<div class="flash">{{msg}}</div>{% endif %}
+
+<form method="post" action="{{action}}" id="form" data-need-edit-pw="1" data-pw-label="{{'核对确认订单' if review else ('保存新建订单' if new else '保存订单修改')}}">
+  <input type="hidden" name="pofile" value="{{pofile}}">
+  <div class="card">
+    <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">{{'② ' if new}}订单抬头</h2>
+      <small style="color:#5c6770">选择客户会自动带出地址、电话和传真</small>
+    </div>
+    <div class="grid">
+      <div><label>客户</label>
+        <select name="customer_id" id="cust-sel" style="width:100%"><option value="">请选择客户</option>
+        {% for c in customers or [] %}<option value="{{c.id}}" {% if (o.customer_id and o.customer_id==c.id) or (not o.customer_id and o.customer==c.name) %}selected{% endif %}>{{c.name}}{% if c.short_name %}（{{c.short_name}}）{% endif %}</option>{% endfor %}</select>
+        {% if o.customer and not o.customer_id %}<input type="hidden" name="customer" value="{{o.customer}}"><small>识别到「{{o.customer}}」，保存时自动加入客户列表。</small>{% endif %}
+        <div id="cust-terms" style="font-size:12px;color:#0f766e;margin-top:2px"></div>
+        <div style="margin-top:3px"><a href="/customers/new" target="_blank" style="font-size:13px">＋ 新增客户</a><small>（添加后刷新本页再选）</small></div>
+      </div>
+      {% for k,l in header_fields %}
+      <div {% if k in ('cust_address','note') %}style="grid-column:span 2"{% endif %}>
+        <label>{{l}}{% if k=='po_no' %} <button type="button" class="btn s g" id="gen-po" style="padding:1px 6px;font-size:11px;margin-left:4px">生成厂内单号</button>{% endif %}</label>
+        <input type="{{'date' if k in ('po_date','print_date') else 'text'}}" name="{{k}}" id="hdr-{{k}}"
+               value="{{o[k] if o and (k in o.keys()) and o[k] is not none else ('CNY' if k=='currency' else '')}}">
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">明细（每行都可修改；可增删行，已有出货的行不能删除）</h2>
+      <div class="bar" style="margin:0">
+        <label style="font-size:13px"><input type="checkbox" id="auto-calc" checked> 修改数量/单价时自动算净价、小计与总价(含13%税)</label>
+        <button type="button" class="btn s g" id="recalc-btn">重算合计</button>
+      </div>
+    </div>
+    <datalist id="part-datalist">{% for p in products or [] %}<option value="{{p.part_no}}">{{p.name}} {{p.spec}}</option>{% endfor %}</datalist>
+    <div class="hscroll"><table class="t edit" id="it"><thead><tr><th>项号</th><th>零件号（可输入或选已有产品）</th><th>类型</th><th>版本</th><th>描述/规格</th><th>交期</th><th>订购数量</th><th>实际数量</th><th>单位</th><th>单价</th><th>折扣%</th><th>净价</th><th>小计</th><th>生产状态</th><th>行备注</th><th></th></tr></thead><tbody>
+      {% for i in items %}
+      <tr id="line{{i.item_id or ''}}">
+        <td><input type="hidden" name="item_id" value="{{i.item_id or ''}}"><input type="text" name="seq" value="{{i.seq or ''}}" style="width:46px"></td>
+        <td><input type="text" name="part_no" list="part-datalist" value="{{i.part_no or ''}}" style="width:150px" class="inp-part"></td>
+        <td><input type="text" name="type" value="{{i.type or ''}}" style="width:74px" class="inp-type"></td>
+        <td><input type="text" name="rev" value="{{i.rev or ''}}" style="width:38px"></td>
+        <td><textarea name="description" rows="2" style="width:220px" class="inp-desc">{{i.description or ''}}</textarea></td>
+        <td><input type="date" name="delivery_date" value="{{i.delivery_date or ''}}" style="width:132px"></td>
+        <td><input type="text" name="qty" value="{{i.qty|n if i.qty is not none else ''}}" style="width:66px" class="inp-qty"></td>
+        <td><input type="text" name="actual_qty" value="{{i.actual_qty|n if ('actual_qty' in i and i.actual_qty is not none) else ''}}" placeholder="同订购" style="width:66px"></td>
+        <td><input type="text" name="unit" value="{{i.unit or 'PCS'}}" style="width:52px" class="inp-unit"></td>
+        <td><input type="text" name="price" value="{{i.price if i.price is not none else ''}}" style="width:78px" class="inp-price"></td>
+        <td><input type="text" name="discount" value="{{i.discount|n if i.discount is not none else '0'}}" style="width:44px" class="inp-disc"></td>
+        <td><input type="text" name="net_price" value="{{i.net_price if i.net_price is not none else ''}}" style="width:70px" class="inp-net"></td>
+        <td><input type="text" name="isubtotal" value="{{i.subtotal if i.subtotal is not none else ''}}" style="width:84px" class="inp-sub"></td>
+        <td><select name="line_status">{% for s in LINE_STATUSES %}<option {{'selected' if (i.line_status or '待生产')==s}}>{{s}}</option>{% endfor %}</select></td>
+        <td><input type="text" name="inote" value="{{i.note or ''}}" style="width:100px"></td>
+        <td>{% if i._shipped %}<small title="已出货 {{i._shipped|n}}">已出 {{i._shipped|n}}</small>{% else %}<button type="button" class="btn s red" onclick="this.closest('tr').remove();recalcTotals()">删行</button>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody></table></div>
+    <template id="rowtpl"><tr>
+      <td><input type="hidden" name="item_id" value=""><input type="text" name="seq" style="width:46px"></td>
+      <td><input type="text" name="part_no" list="part-datalist" style="width:150px" class="inp-part"></td>
+      <td><input type="text" name="type" style="width:74px" class="inp-type"></td>
+      <td><input type="text" name="rev" style="width:38px"></td>
+      <td><textarea name="description" rows="2" style="width:220px" class="inp-desc"></textarea></td>
+      <td><input type="date" name="delivery_date" style="width:132px"></td>
+      <td><input type="text" name="qty" style="width:66px" class="inp-qty"></td>
+      <td><input type="text" name="actual_qty" placeholder="同订购" style="width:66px"></td>
+      <td><input type="text" name="unit" value="PCS" style="width:52px" class="inp-unit"></td>
+      <td><input type="text" name="price" style="width:78px" class="inp-price"></td>
+      <td><input type="text" name="discount" value="0" style="width:44px" class="inp-disc"></td>
+      <td><input type="text" name="net_price" style="width:70px" class="inp-net"></td>
+      <td><input type="text" name="isubtotal" style="width:84px" class="inp-sub"></td>
+      <td><select name="line_status">{% for s in LINE_STATUSES %}<option>{{s}}</option>{% endfor %}</select></td>
+      <td><input type="text" name="inote" style="width:100px"></td>
+      <td><button type="button" class="btn s red" onclick="this.closest('tr').remove();recalcTotals()">删行</button></td>
+    </tr></template>
+    <p><button type="button" class="btn g s" id="addrow">＋ 添加行</button> <small>输入已有零件号会自动带出名称、描述、单价；净价与小计也会自动计算。</small></p>
+  </div>
+
+  <p><button class="btn ok">{{'确认无误，进入工单' if review else '保存订单'}}</button>{% if not new %} <a class="btn g" href="/orders/{{o.id}}">取消</a>{% endif %}</p>
+</form>
+
+{% if not new %}
+<div class="card"><h2 style="margin-top:0">采购单原件</h2>
+  <p>{% if pofile %}当前原件：<a target="_blank" href="/files/po/{{pofile}}">查看</a>{% else %}还没有原件。{% endif %}</p>
+  <form method="post" action="/orders/{{o.id}}/po" enctype="multipart/form-data" class="bar" data-need-edit-pw="1" data-pw-label="替换采购单原件">
+    <input type="file" name="po" accept=".pdf,.png,.jpg,.jpeg" required>
+    <label><input type="checkbox" name="reparse" value="1"> 用新文件重新识别（无出货时覆盖明细）</label>
+    <button class="btn s">上传替换</button>
+  </form>
+</div>
+{% endif %}
+
+{% if pofile %}
+<div class="card"><h2 style="margin-top:0">原件预览</h2>
+  {% if pofile.lower().endswith('.pdf') %}<iframe src="/files/po/{{pofile}}" style="width:100%;height:420px;border:1px solid #ccc"></iframe>
+  {% else %}<a target="_blank" href="/files/po/{{pofile}}"><img src="/files/po/{{pofile}}" style="max-width:100%;max-height:420px"></a>{% endif %}
+</div>
+{% endif %}
+
+<script>
+var CUSTS = {{ customers_json|safe }};
+var PRODS = {{ products_json|safe }};
+var TODAY = {{ today|tojson }};
+
+function fnum(v){
+  var n = parseFloat(String(v || '').replace(/,/g,'').trim());
+  return isNaN(n) ? null : n;
+}
+function recalcRow(tr){
+  if(!document.getElementById('auto-calc').checked) return;
+  var q = fnum(tr.querySelector('.inp-qty').value);
+  var p = fnum(tr.querySelector('.inp-price').value);
+  var d = fnum(tr.querySelector('.inp-disc').value) || 0;
+  var netEl = tr.querySelector('.inp-net');
+  var subEl = tr.querySelector('.inp-sub');
+  if(p !== null){
+    var net = Math.round(p * (1 - d/100) * 10000) / 10000;
+    netEl.value = net;
+    if(q !== null){
+      subEl.value = (Math.round(q * net * 100) / 100).toFixed(2);
+    }
+  } else if(q !== null && fnum(netEl.value) !== null){
+    subEl.value = (Math.round(q * fnum(netEl.value) * 100) / 100).toFixed(2);
+  }
+}
+function recalcTotals(force){
+  if(!force && !document.getElementById('auto-calc').checked) return;
+  var sum = 0, any = false;
+  document.querySelectorAll('#it tbody tr').forEach(function(tr){
+    var s = fnum(tr.querySelector('.inp-sub').value);
+    if(s !== null){ sum += s; any = true; }
+  });
+  if(any){
+    var tax = Math.round(sum * 0.13 * 100) / 100;
+    document.getElementById('hdr-subtotal').value = sum.toFixed(2);
+    document.getElementById('hdr-tax').value = tax.toFixed(2);
+    document.getElementById('hdr-total').value = (sum + tax).toFixed(2);
+  }
+}
+
+document.getElementById('recalc-btn').onclick = function(){
+  document.querySelectorAll('#it tbody tr').forEach(recalcRow);
+  recalcTotals(true);
+};
+
+document.getElementById('addrow').onclick = function(){
+  var t = document.getElementById('rowtpl');
+  var tbody = document.querySelector('#it tbody');
+  var frag = t.content.cloneNode(true);
+  var n = tbody.querySelectorAll('tr').length + 1;
+  frag.querySelector('input[name="seq"]').value = String(n).padStart(3, '0');
+  tbody.appendChild(frag);
+};
+
+var custSel = document.getElementById('cust-sel');
+function showCustTerms(){
+  var c = CUSTS[custSel.value];
+  document.getElementById('cust-terms').textContent = (c && c.payment_terms) ? ('结算方式：' + c.payment_terms) : '';
+}
+custSel.addEventListener('change', function(){
+  var c = CUSTS[this.value];
+  if(c){
+    document.getElementById('hdr-cust_address').value = c.address || '';
+    document.getElementById('hdr-cust_tel').value = c.phone || '';
+    document.getElementById('hdr-cust_fax').value = c.fax || '';
+  }
+  showCustTerms();
+});
+showCustTerms();
+
+var genBtn = document.getElementById('gen-po');
+if(genBtn){
+  genBtn.onclick = function(){
+    var d = TODAY.replace(/-/g, '');
+    var r = String(Math.floor(Math.random()*90)+10);
+    document.getElementById('hdr-po_no').value = 'LX' + d + '-' + r;
+  };
+}
+
+document.querySelector('#it tbody').addEventListener('input', function(e){
+  var tr = e.target.closest('tr');
+  if(!tr) return;
+  if(e.target.classList.contains('inp-part')){
+    var p = PRODS[e.target.value.trim()];
+    if(p){
+      var t = tr.querySelector('.inp-type'), d = tr.querySelector('.inp-desc'),
+          u = tr.querySelector('.inp-unit'), pr = tr.querySelector('.inp-price');
+      if(!t.value) t.value = p.type || '';
+      if(!d.value) d.value = p.description || '';
+      if(p.unit) u.value = p.unit;
+      if(!pr.value && p.price !== null && p.price !== undefined) pr.value = p.price;
+      recalcRow(tr); recalcTotals();
+    }
+  } else if(e.target.classList.contains('inp-qty') || e.target.classList.contains('inp-price') || e.target.classList.contains('inp-disc')){
+    recalcRow(tr); recalcTotals();
+  } else if(e.target.classList.contains('inp-sub')){
+    recalcTotals();
+  }
+});
+</script>
+{% endblock %}

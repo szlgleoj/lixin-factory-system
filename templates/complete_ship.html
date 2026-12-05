@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}生产完成·出货 {{item.part_no}}{% endblock %}{% block body %}
+<h1>生产完成 · 出货</h1>
+<div class="card">
+  <p>采购单 <b>{{o.po_no}}</b>　零件号 <b>{{item.part_no}}</b>　{{item.description}}</p>
+  <p>订购 {{item.qty|n}} {{item.unit}}　已出 {{shipped|n}}　剩余 {{remain|n}}
+    {% if draft and draft.line_no %}　已预留送货单号 <b>{{draft.line_no}}</b>{% endif %}</p>
+  <form method="post" enctype="multipart/form-data">
+    <div class="grid">
+      <div><label>出货日期</label><input type="date" name="ship_date" value="{{today}}"></div>
+      <div><label>实际数量 *</label><input type="number" step="any" name="qty" value="{{default_qty|n}}" required></div>
+      <div><label>箱数</label><input type="number" step="1" name="nbox" placeholder="如 2"></div>
+      <div><label>每箱数量（可逗号分隔）</label><input type="text" name="per" placeholder="如 312,312 或每箱 300"></div>
+      <div style="grid-column:1/-1"><label>备注</label><input type="text" name="remark" placeholder="如：铝外壳" style="width:100%"></div>
+      <div style="grid-column:1/-1"><label>包装照片（可选，手机可直接拍照，会自动压缩）</label><br>
+        <input type="file" name="photos" accept="image/*" capture="environment" multiple></div>
+    </div>
+    <p><small>若只填箱数和每箱数量，实际数量按相乘或各箱之和计算。确认后直接打印本型号的送货单和麦头。</small></p>
+    <button class="btn ok">确认出货并打印</button> <a class="btn g" href="/orders/{{o.id}}">返回</a>
+  </form>
+</div>{% endblock %}

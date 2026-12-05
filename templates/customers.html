@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block title %}客户列表{% endblock %}{% block body %}
+<div class="bar"><h1 style="margin:0">客户列表</h1>
+  {% if is_admin %}<a class="btn" href="/customers/new" data-need-edit-pw="1" data-pw-label="新增客户">＋ 新增客户</a>{% endif %}
+  <form method="get" class="bar" style="margin:0"><input type="text" name="q" value="{{kw}}" placeholder="搜索名称/简称/联系人/结算方式"><button class="btn s">搜索</button>{% if kw %}<a class="btn s g" href="/customers">清除</a>{% endif %}</form>
+</div>
+<div class="card"><table class="t">
+  <tr><th>客户名称</th><th>联系人</th><th>结算方式</th><th>订单（未完成）</th>{% if can_prices %}<th>累计交易 / 未开票</th>{% endif %}<th>操作</th></tr>
+  {% for r in rows %}{% set c=r.c %}<tr>
+    <td><a href="/customers/{{c.id}}"><b>{{c.name}}</b></a>{% if c.short_name %}<br><small class="pill">{{c.short_name}}</small>{% endif %}</td>
+    <td>{{c.contact or '—'}}</td>
+    <td>{% if c.payment_terms %}<span class="pill">{{c.payment_terms}}</span>{% else %}—{% endif %}</td>
+    <td>{{r.n}}（<b>{{r.n_open}}</b>）</td>
+    {% if can_prices %}<td>¥{{r.total_amt|n(2)}}<br><small style="color:#b54708">未开票 ¥{{r.uninv_amt|n(2)}}</small></td>{% endif %}
+    <td style="white-space:nowrap">
+      <a class="btn s g" href="/customers/{{c.id}}">详情/对账</a>
+      {% if is_admin %}
+      <a class="btn s ok" href="/orders/new?customer_id={{c.id}}" data-need-edit-pw="1" data-pw-label="为 {{c.name}} 新建订单">＋下单</a>
+      <a class="btn s" href="/customers/{{c.id}}/edit" data-need-edit-pw="1" data-pw-label="编辑客户 {{c.name}}">编辑</a>
+      <form method="post" action="/customers/{{c.id}}/delete" class="inline" data-need-edit-pw="1" data-pw-label="删除客户 {{c.name}}" data-confirm="删除客户「{{c.name}}」？">
+        <button class="btn s red" {% if r.n %}disabled title="有关联订单，不能删除"{% endif %}>删除</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="6">还没有客户。上传采购单时识别到新客户会自动加入。</td></tr>{% endfor %}
+</table></div>{% endblock %}

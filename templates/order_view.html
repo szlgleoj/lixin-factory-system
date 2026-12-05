@@ -1,0 +1,168 @@
+{% extends "base.html" %}{% block title %}{{o.po_no or ('订单#' ~ o.id)}}{% endblock %}{% block body %}
+<div class="bar">
+  <h1 style="margin:0">采购单 {{o.po_no or '(无单号)'}}</h1>
+  <span class="tag {{o.status}}">{{o.status}}</span>
+  <a class="btn s o" target="_blank" href="/orders/{{o.id}}/delivery">打印送货单</a>
+  <a class="btn s o" target="_blank" href="/orders/{{o.id}}/maitou">麦头设置</a>
+  <a class="btn s o" href="/orders/{{o.id}}/delivery.xlsx">导出送货单 Excel</a>
+  <a class="btn s o" target="_blank" href="/orders/{{o.id}}/workorder">生产工单</a>
+  <a class="btn s o" href="/shiplist?customer={{o.customer|urlencode}}">发货清单</a>
+  {% if o.po_file %}<a class="btn s o" target="_blank" href="/files/po/{{o.po_file}}">采购单原件</a>{% endif %}
+  {% if is_admin %}
+  <a class="btn s o" href="/orders/{{o.id}}/edit" data-need-edit-pw="1" data-pw-label="编辑订单 {{o.po_no or o.id}}">编辑订单</a>
+  <a class="btn s o" href="/orders/new?copy_from={{o.id}}" data-need-edit-pw="1" data-pw-label="复制为新订单">复制返单</a>
+  {% endif %}
+  <form method="post" action="/orders/{{o.id}}/status" class="bar" style="margin:0">
+    <select name="status" onchange="this.form.submit()" style="padding:3px 6px;font-size:13px">{% for s in STATUSES %}<option {{'selected' if s==o.status}}>{{s}}</option>{% endfor %}</select>
+    <button class="btn s o">改状态</button>
+  </form>
+  {% if is_admin %}
+  <form method="post" action="/orders/{{o.id}}/delete" class="inline" data-need-edit-pw="1" data-pw-label="删除订单 {{o.po_no or o.id}}" data-confirm="确定删除整张订单「{{o.po_no or '(无单号)'}}」及其全部出货记录和照片？此操作不可恢复。">
+    <input type="hidden" name="confirm" value="{{o.po_no or '删除'}}">
+    <button class="btn s danger-o">删除订单</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card flow-card">
+  <div class="flow-steps">
+    {% for n, lbl in [(1,'1. 录单与看图纸'),(2,'2. 生产中'),(3,'3. 生产完毕·待发货'),(4,'4. 已出货'),(5,'5. 已开票')] %}
+    <span class="flow-step {{'done' if flow.step > n else ('cur' if flow.step == n else '')}}">{% if flow.step > n %}✓ {% elif flow.step == n %}● {% endif %}{{lbl}}</span>{% if not loop.last %}<span class="flow-arrow">→</span>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="flow-tip">
+    <span>当前指引：<b>{{flow.hint}}</b></span>
+    <span class="bar" style="margin:0">
+      {% if flow.miss_dw %}<a class="btn s o" href="/drawings">去传图纸</a>{% endif %}
+      {% if flow.action in ('start_prod','finish_prod','quick_ship') %}
+        <form method="post" action="/orders/{{o.id}}/advance" class="inline">
+          <input type="hidden" name="action" value="{{flow.action}}">
+          <button class="btn s pri">{{flow.btn}}</button>
+        </form>
+      {% elif flow.action == 'invoicing' and is_admin %}
+        <a class="btn s pri" href="/invoicing">去开票对账</a>
+      {% endif %}
+      {% if remain > 0 %}<a class="btn s o" href="/orders/{{o.id}}/ship">按分箱/实际数出货</a>{% endif %}
+    </span>
+  </div>
+</div>
+
+<div class="card"><div class="grid" style="font-size:14px">
+  <div>客户：<b>{% if cust.id %}<a href="/customers/{{cust.id}}">{{cust.name}}</a>{% else %}{{o.customer}}{% endif %}</b>
+    {% if cust.payment_terms %}<span class="pill">{{cust.payment_terms}}</span>{% endif %}
+    {% if cust.contact %}<br>联系人：{{cust.contact}}{% endif %}</div>
+  <div>版本号：{{o.version or '—'}}<br>采购单日期：{{o.po_date or '—'}}<br>打印日期：{{o.print_date or '—'}}</div>
+  <div>供应商编号：{{o.supplier_code or '—'}}<br>收货方：{{o.ship_to or '—'}}<br>币种：{{o.currency or 'CNY'}}</div>
+  <div>审批人：{{o.approver or '—'}}<br>审批时间：{{o.approved_at or '—'}}</div>
+  {% if can_prices %}<div>小计 {{o.subtotal|n(2)}} ｜ 税 {{o.tax|n(2)}}<br><b>总价 {{o.total|n(2)}} {{o.currency}}</b></div>{% endif %}
+  {% if o.note %}<div>备注：{{o.note}}</div>{% endif %}
+</div></div>
+
+<div class="card">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <div class="bar" style="margin:0">
+      <b>勾选型号打印/导出：</b>
+      <button type="button" class="btn s pri" onclick="openSelected('/orders/{{o.id}}/maitou', true)">🏷 麦头设置</button>
+      <button type="button" class="btn s o" onclick="openSelected('/orders/{{o.id}}/delivery', true)">🖨 打印所选送货单</button>
+      <button type="button" class="btn s o" onclick="openSelected('/orders/{{o.id}}/delivery.xlsx', false)">📊 导出送货单 Excel（分表）</button>
+      <button type="button" class="btn s o" onclick="openSelected('/shiplist/summary', true)">📋 生成出货清单（总单）</button>
+    </div>
+    <small style="color:#5c6770">右侧修改实际数量后，点击右下角「确定」可一键全部保存</small>
+  </div>
+  <div class="hscroll"><table class="t">
+  <tr>
+    <th><input type="checkbox" id="sel-all" checked title="全选/取消全选"></th>
+    <th>项号</th><th>零件号</th><th>类型/版</th><th>描述 / 工艺</th><th>交期</th><th>订购</th><th>已出/剩</th>{% if can_prices %}<th>单价</th><th>小计</th>{% endif %}<th>生产状态</th><th>图纸</th><th>操作</th><th>实际数量</th>
+  </tr>
+  {% for x in its %}{% set i=x.i %}
+  <tr id="line{{i.id}}">
+    <td><input type="checkbox" class="sel-item" value="{{i.id}}" checked></td>
+    <td>{{i.seq}}</td>
+    <td><b>{% if x.product %}<a href="/products/{{x.product.id}}">{{i.part_no}}</a>{% else %}{{i.part_no}}{% endif %}</b></td>
+    <td>{{i.type}} {{i.rev}}</td>
+    <td style="min-width:150px">{{i.description}}
+      {% if x.product and (x.product.material or x.product.thickness or x.product.process) %}
+      <br><small class="pill">{{x.product.material}} {{x.product.thickness ~ 'mm' if x.product.thickness else ''}} {{x.product.process}}</small>
+      {% endif %}
+      {% if i.note %}<br><small>备注：{{i.note}}</small>{% endif %}
+    </td>
+    <td style="white-space:nowrap"><span class="due {{x.due}}">{{i.delivery_date or '—'}}{% if x.due_label %}<span class="due-badge">·{{x.due_label}}</span>{% endif %}</span></td>
+    <td style="white-space:nowrap">{{i.qty|n}} {{i.unit}}</td>
+    <td style="white-space:nowrap">{{x.shipped|n}} / <b>{{x.remain|n}}</b></td>
+    {% if can_prices %}<td style="white-space:nowrap">{{i.price if i.price is not none else ''}}</td><td style="white-space:nowrap">{{i.subtotal|n(2)}}</td>{% endif %}
+    <td><form method="post" action="/orders/{{o.id}}/lines/{{i.id}}/status" class="inline"><select name="line_status" onchange="this.form.submit()" class="ls {{i.line_status}}">{% for s in LINE_STATUSES %}<option {{'selected' if s==i.line_status}}>{{s}}</option>{% endfor %}</select></form></td>
+    <td>{% for d in x.drawings %}<a target="_blank" href="/files/drawings/{{d.filename}}">{{d.orig}}</a><br>{% else %}<span class="miss">⚠ 缺图纸</span>{% if x.product and is_admin %} <a href="/products/{{x.product.id}}#dw">上传</a>{% endif %}{% endfor %}</td>
+    <td><div class="ops-wrap">
+      <a class="btn s o" target="_blank" href="/orders/{{o.id}}/delivery?item={{i.id}}">送货单</a>
+      <a class="btn s o" target="_blank" href="/orders/{{o.id}}/maitou?item={{i.id}}">麦头</a>
+      {% if x.remain > 0 %}<a class="btn s o" href="/orders/{{o.id}}/lines/{{i.id}}/complete">出货</a>{% else %}<small style="color:#64748b">已出齐</small>{% endif %}
+      {% if is_admin %}<a class="btn s o" href="/orders/{{o.id}}/edit#line{{i.id}}" data-need-edit-pw="1" data-pw-label="编辑订单 {{o.po_no or o.id}}">改</a>{% endif %}
+    </div></td>
+    <td style="white-space:nowrap">
+      <form method="post" action="/orders/{{o.id}}/lines/{{i.id}}/actual-qty" class="inline" style="display:inline-flex;gap:4px;align-items:center">
+        <input type="number" step="any" name="actual_qty" data-actual-item="{{i.id}}" value="{{x.actual_qty|n}}" style="width:68px;padding:3px 5px" title="实际出货/生产数量（默认等于订购数）">
+        <button class="btn s o" style="padding:3px 6px">保存</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  <tr>
+    <td colspan="6"><b>合计</b></td>
+    <td><b>{{ordered|n}}</b></td>
+    <td><b>{{shipped|n}} / {{remain|n}}</b></td>
+    <td colspan="{{ 5 if can_prices else 3 }}"><small style="color:#64748b">勾选多个型号可进「麦头设置」分箱排版、生成分表送货单 Excel 或出货清单总单</small></td>
+    <td style="white-space:nowrap">
+      <button type="button" class="btn s pri" onclick="saveAllActualQty()" style="width:100%">确定（保存全部）</button>
+    </td>
+  </tr>
+</table></div>
+<form id="actual-all-form" method="post" action="/orders/{{o.id}}/actual-qty-all" style="display:none"></form>
+</div>
+
+<script>
+document.getElementById('sel-all').onchange = function(){
+  var c = this.checked;
+  document.querySelectorAll('.sel-item').forEach(function(el){ el.checked = c; });
+};
+function openSelected(baseUrl, newTab){
+  var ids = [];
+  document.querySelectorAll('.sel-item:checked').forEach(function(el){ ids.push(el.value); });
+  if(!ids.length){ alert('请先勾选至少一个型号！'); return; }
+  var url = baseUrl + '?' + ids.map(function(id){ return 'item=' + encodeURIComponent(id); }).join('&');
+  if(newTab){ window.open(url, '_blank'); } else { window.location.href = url; }
+}
+function saveAllActualQty(){
+  var f = document.getElementById('actual-all-form');
+  f.querySelectorAll('input[data-dyn]').forEach(function(el){ el.remove(); });
+  document.querySelectorAll('input[data-actual-item]').forEach(function(el){
+    var h = document.createElement('input');
+    h.type = 'hidden'; h.name = 'actual_qty_' + el.getAttribute('data-actual-item');
+    h.value = el.value; h.setAttribute('data-dyn', '1');
+    f.appendChild(h);
+  });
+  f.submit();
+}
+</script>
+
+<h2>已确认出货记录</h2>
+{% for x in ships %}{% set s=x.s %}<div class="card" id="s{{s.id}}"><div class="bar"><b>{{s.ship_date}}</b>{% if s.note %}<span>备注：{{s.note}}</span>{% endif %}
+{% if s.invoiced %}<span class="tag 已开票">已开票 {{s.invoice_no or ''}} {{s.invoice_date or ''}}</span>{% endif %}
+<a class="btn s o" target="_blank" href="/shipments/{{s.id}}/delivery">打印送货单</a>
+<a class="btn s o" target="_blank" href="/shipments/{{s.id}}/maitou">麦头设置</a>
+<a class="btn s o" href="/shipments/{{s.id}}/delivery.xlsx">导出送货单 Excel</a>
+<a class="btn s o" href="/shipments/{{s.id}}/edit">编辑出货</a>
+{% if is_admin %}<form method="post" action="/shipments/{{s.id}}/delete" class="inline" data-need-edit-pw="1" data-pw-label="删除出货记录" data-confirm="删除该出货记录？剩余数量和订单状态会重新计算。"><button class="btn s danger-o">删除</button></form>{% endif %}</div>
+<table class="t"><tr><th>零件号</th><th>实际出货</th><th>分箱</th><th>备注</th><th>送货单号</th><th>本型号打印</th></tr>
+{% for l in x.lines %}<tr><td>{{l.part_no}}</td><td>{{l.qty|n}} {{l.unit}}</td><td>{{l.cartons}}</td><td>{{l.remark}}</td><td>{{l.delivery_no}}</td>
+<td><a target="_blank" href="/shipments/{{s.id}}/delivery?line={{l.id}}">送货单</a> · <a target="_blank" href="/shipments/{{s.id}}/maitou?line={{l.id}}">麦头</a></td></tr>{% endfor %}</table>
+<h3 style="font-size:15px">包装照片</h3><div class="thumbs">{% for p in x.photos %}<div><a target="_blank" href="/files/photos/{{p.filename}}"><img src="/files/photos/{{p.filename}}"></a>
+{% if is_admin %}<form method="post" action="/photos/{{p.id}}/delete" data-need-edit-pw="1" data-pw-label="删除包装照片" data-confirm="删除照片？"><button class="btn s red">删</button></form>{% endif %}</div>{% else %}<span>暂无照片</span>{% endfor %}</div>
+<form method="post" action="/shipments/{{s.id}}/photos" enctype="multipart/form-data" style="margin-top:8px"><input type="file" name="photos" accept="image/jpeg,image/png" capture="environment" multiple> <button class="btn s">上传照片</button></form></div>
+{% else %}<div class="card">还没有确认出货记录（生产完毕后点上方「📦 确认出货」或每行的「确认出货」，即可记入正式出货与开票）</div>{% endfor %}
+
+<div class="card"><h2 style="margin-top:0">变更记录</h2><table class="t"><tr><th>时间</th><th>用户</th><th>操作</th><th>内容</th></tr>
+{% for h in history %}<tr><td style="white-space:nowrap">{{h.ts.replace('T',' ')}}</td><td>{{h.username}}</td><td>{{h.action}}</td><td>{{h.detail}}</td></tr>{% else %}<tr><td colspan="4">暂无</td></tr>{% endfor %}</table></div>
+
+{% if is_admin %}<div class="card danger"><form method="post" action="/orders/{{o.id}}/delete" class="bar" data-need-edit-pw="1" data-pw-label="删除订单 {{o.po_no or o.id}}" data-confirm="确定删除整张订单及其全部出货记录和照片？此操作不可恢复。">
+<b>删除订单</b><input type="text" name="confirm" placeholder="输入采购单号 {{o.po_no or '删除'}} 确认" autocomplete="off"><button class="btn s red">删除订单</button></form></div>{% endif %}
+{% endblock %}

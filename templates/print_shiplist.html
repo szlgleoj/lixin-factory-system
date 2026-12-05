@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>发货清单 {{d1}}~{{d2}}</title><style>
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:10.5pt;color:#000}
+.page{width:210mm;min-height:297mm;padding:15mm 12mm}h1{text-align:center;font-size:20pt;margin:0 0 3mm;letter-spacing:4mm}
+.meta{display:flex;justify-content:space-between;margin-bottom:3mm;font-size:10pt}h2{font-size:12pt;margin:6mm 0 1.5mm}
+table{width:100%;border-collapse:collapse;margin-bottom:2mm;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:.3mm solid #000;padding:1.6mm 1.8mm;text-align:center;font-size:10pt}td.l{text-align:left}th{background:#eee}
+.np{position:fixed;right:6mm;top:6mm}@media print{.np{display:none}}</style></head><body>
+<button class="np" onclick="print()">打印</button><div class="page"><h1>发货清单</h1>
+<div class="meta"><span>发货方：{{C.name}}　电话：{{C.phone}}</span><span>日期：{% if d1==d2 %}{{d1|cn_date}}{% else %}{{d1|cn_date}} ～ {{d2|cn_date}}{% endif %}</span></div>
+{% for c,rows in groups.items() %}<h2>客户：{{c}}</h2><table><tr><th>日期</th><th>采购单号</th><th>零件号</th><th>描述</th><th>出货数量</th><th>箱数</th></tr>
+{% for x in rows %}{% set r=x.r %}<tr><td>{{r.ship_date[5:]}}</td><td>{{r.po_no}}</td><td>{{r.part_no}}</td><td class="l">{{r.description}}</td><td>{{r.qty|n}} {{r.unit}}</td><td>{{x.boxes or '/'}}</td></tr>{% endfor %}
+<tr><td colspan="4"><b>合计</b></td><td><b>{{rows|sum(attribute='r.qty')|n}}</b></td><td><b>{{rows|map(attribute='boxes')|select|sum|n if rows|map(attribute='boxes')|select|list else '/'}}</b></td></tr></table>{% else %}<p>该时间段无出货。</p>{% endfor %}</div></body></html>

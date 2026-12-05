@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}产品资料{% endblock %}{% block body %}
+<div class="bar"><h1 style="margin:0">产品资料</h1>{% if is_admin %}<a class="btn" href="/products/new">＋ 新增产品</a>{% endif %}
+<form method="get" class="bar" style="margin:0"><input type="text" name="q" value="{{kw}}" placeholder="零件号 / 名称 / 规格 / 材质 / 工艺"><button class="btn s">搜索</button></form></div>
+<p class="legend">上传或修改采购单时自动新增/更新；材质、厚度、工艺按描述自动识别，可手动修改。图纸按零件号自动关联。</p>
+<div class="card"><table class="t"><tr><th>零件号</th><th>名称</th><th>规格/描述</th><th>材质</th><th>厚度</th><th>工艺</th>{% if can_prices %}<th>默认单价</th>{% endif %}<th>客户</th><th>图纸</th><th>订单数</th><th></th></tr>
+{% for r in rows %}{% set p=r.p %}<tr><td><a href="/products/{{p.id}}"><b>{{p.part_no}}</b></a></td><td>{{p.name}}</td><td>{{p.spec}}</td><td>{{p.material}}</td><td>{{p.thickness}}</td><td>{{p.process}}</td>
+{% if can_prices %}<td>{{p.default_price if p.default_price is not none else ''}}</td>{% endif %}<td>{{p.cname or ''}}</td>
+<td>{% for d in r.drawings %}<a target="_blank" href="/files/drawings/{{d.filename}}">{{d.orig}}</a><br>{% else %}<span class="miss">⚠ 缺</span>{% endfor %}</td><td>{{r.n_orders}}</td>
+<td><a class="btn s" href="/products/{{p.id}}">{{'编辑' if is_admin else '查看'}}</a></td></tr>
+{% else %}<tr><td colspan="11">还没有产品资料。上传采购单后会自动生成。</td></tr>{% endfor %}</table></div>{% endblock %}

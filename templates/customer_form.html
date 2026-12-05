@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}{{'编辑客户' if c.id else '新增客户'}}{% endblock %}{% block body %}
+<h1>{{'编辑客户' if c.id else '新增客户'}}</h1>
+<form method="post" class="card" style="max-width:780px" data-need-edit-pw="1" data-pw-label="{{'保存客户修改' if c.id else '保存新增客户'}}"><div class="grid">
+  <div><label>客户名称（全称） *</label><input type="text" name="name" required value="{{c.name or ''}}"></div>
+  <div><label>客户简称（内部快速辨识）</label><input type="text" name="short_name" value="{{c.short_name or ''}}" placeholder="如：示例电子"></div>
+  <div><label>联系人</label><input type="text" name="contact" value="{{c.contact or ''}}"></div>
+  <div><label>电话</label><input type="text" name="phone" value="{{c.phone or ''}}"></div>
+  <div><label>传真</label><input type="text" name="fax" value="{{c.fax or ''}}"></div>
+  <div><label>邮箱 / 微信</label><input type="text" name="email" value="{{c.email or ''}}"></div>
+  <div><label>结算方式</label>
+    <input type="text" name="payment_terms" list="pt-list" value="{{c.payment_terms or ''}}" placeholder="如：月结30天 / 款到发货">
+    <datalist id="pt-list">{% for pt in payment_options or [] %}<option value="{{pt}}">{% endfor %}</datalist>
+  </div>
+  <div><label>开票税号 / 统一社会信用代码</label><input type="text" name="tax_id" value="{{c.tax_id or ''}}"></div>
+  <div style="grid-column:1/-1"><label>开户行及账号（开票/对账资料）</label><input type="text" name="bank_info" value="{{c.bank_info or ''}}"></div>
+  <div style="grid-column:1/-1"><label>收货地址（送货单「收货单位」下方显示）</label><input type="text" name="address" value="{{c.address or ''}}"></div>
+  <div style="grid-column:1/-1"><label>备注（品质要求、包装特殊要求等）</label><input type="text" name="note" value="{{c.note or ''}}"></div>
+</div>
+<p><button class="btn ok">保存</button> <a class="btn g" href="{{'/customers/%s'|format(c.id) if c.id else '/customers'}}">返回</a></p></form>{% endblock %}

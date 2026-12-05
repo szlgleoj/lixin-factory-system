@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}用户管理{% endblock %}{% block body %}
+<div class="bar"><h1 style="margin:0">用户管理</h1><a class="btn" href="/users/new">＋ 新增用户</a></div>
+<p class="legend">管理员：全部功能（含删除、价格、开票、用户、设置）。员工：查看订单、改生产状态、出货、打印、上传照片；不能删除，默认看不到价格（可单独开启）。</p>
+<div class="card"><table class="t"><tr><th>用户名</th><th>角色</th><th>看价格</th><th>状态</th><th>最后登录</th><th></th></tr>
+{% for u in users %}<tr><td><b>{{u.username}}</b>{% if u.id==me.id %}（我）{% endif %}{% if u.must_change %} <small class="miss">需改密码</small>{% endif %}</td>
+<td>{{roles[u.role]}}</td><td>{{'是' if u.role=='admin' or u.can_see_prices else '否'}}</td><td>{{'启用' if u.active else '停用'}}</td><td>{{(u.last_login or '—').replace('T',' ')}}</td>
+<td style="white-space:nowrap"><a class="btn s" href="/users/{{u.id}}/edit">编辑 / 重置密码</a>
+{% if u.id!=me.id %}<form method="post" action="/users/{{u.id}}/delete" class="inline" onsubmit="return confirm('删除用户 {{u.username}}？')"><button class="btn s red">删除</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
+<div class="card"><h2 style="margin-top:0">最近 15 分钟登录失败</h2>
+{% if locked %}<table class="t"><tr><th>用户名</th><th>IP</th><th>失败次数</th></tr>{% for l in locked %}<tr><td>{{l.username}}</td><td>{{l.ip}}</td><td>{{l.c}}{% if l.c>=5 %} <b class="miss">已锁定</b>{% endif %}</td></tr>{% endfor %}</table>
+<form method="post" action="/users/unlock" style="margin-top:8px"><button class="btn s g">解除全部锁定</button></form>{% else %}<p>没有。</p>{% endif %}</div>
+{% endblock %}
